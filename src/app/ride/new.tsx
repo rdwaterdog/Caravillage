@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Alert } from '@/lib/dialog';
+import { PlaceField } from '@/components/PlaceField';
 import { Button, Card, Chip, DateField, Field, Label, Screen, T, TimeField, Toggle } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { today } from '@/lib/dates';
@@ -101,12 +102,7 @@ export default function NewRide() {
         {on ? (
           <>
             <TimeField label="Time" value={d[timeKey]} onChange={(v) => set(timeKey, v)} />
-            <Field
-              label="Where"
-              placeholder="Full address works best for maps"
-              value={d[locKey]}
-              onChangeText={(v) => set(locKey, v)}
-            />
+            <PlaceField label="Where" value={d[locKey]} onChange={(v) => set(locKey, v)} data={data} />
             {d[locKey].trim() ? (
               <Button kind="ghost" label="Check it on the map" onPress={() => navigateTo(d[locKey])} style={{ alignSelf: 'flex-start', minHeight: 40 }} />
             ) : null}

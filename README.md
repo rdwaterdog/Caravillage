@@ -41,6 +41,21 @@ You can also press **w** in the terminal to open the app in your computer's web 
 The app opens in **demo mode** with three made-up families. Everything you change stays on your phone.
 On the Families tab you can "see the app as" another parent to check how alerts look for them.
 
+### Place suggestions when typing "Where"
+
+When you type in a **Where** box, the app suggests places: first ones your group has used before, then
+places near you. It works right away using free OpenStreetMap data. For Google Maps suggestions
+(usually better for schools and businesses), add a Google key:
+
+1. Go to https://console.cloud.google.com and sign in with a Google account.
+2. Create a project (top bar > **New project**), name it `caravillage`.
+3. Open **Billing** and add a card. Google requires one, but a carpool group's typing stays well inside the free monthly allowance.
+4. Open **APIs & Services > Library**, search **Places API (New)**, click **Enable**.
+5. Open **APIs & Services > Credentials > Create credentials > API key**. Copy the key.
+   Click the key, and under **API restrictions** choose **Restrict key > Places API (New)**. Save.
+6. In the app folder, copy `.env.example` to `.env` (if you haven't already) and paste the key after
+   `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=`. Restart with `npx expo start`.
+
 ---
 
 ## Connect real families (Supabase, free tier)

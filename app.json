@@ -40,6 +40,12 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 120
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Caravillage uses your location to show nearby schools and places first when you type a ride's pick up or drop off spot."
+        }
       ]
     ],
     "scheme": "caravillage",
