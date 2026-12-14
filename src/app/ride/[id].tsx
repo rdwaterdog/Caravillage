@@ -1,19 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Avatar, Button, Card, Chip, Empty, KindBadge, Screen, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { prettyDate, prettyTime } from '@/lib/dates';
 import { adultName, kidsOf, legLabel } from '@/lib/logic';
+import { navigateTo } from '@/lib/maps';
 import { colors } from '@/lib/theme';
 import type { GroupData, Leg, Ride, RideEventKind } from '@/lib/types';
-
-function openMaps(q: string) {
-  const query = encodeURIComponent(q);
-  const url = Platform.OS === 'ios' ? `http://maps.apple.com/?q=${query}` : `geo:0,0?q=${query}`;
-  Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`));
-}
 
 function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg }) {
   const { me, act } = useData();
@@ -62,12 +57,19 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
         </T>
       </View>
       {where ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={`Open ${where} in maps`} onPress={() => openMaps(where)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           <Ionicons name="location-outline" size={18} color={colors.muted} />
-          <T size={15} color={colors.text} style={{ flex: 1, textDecorationLine: 'underline' }}>
+          <T size={15} color={colors.text} style={{ flex: 1 }}>
             {where}
           </T>
-        </Pressable>
+          <Button
+            kind="secondary"
+            label="Directions"
+            onPress={() => navigateTo(where)}
+            icon={<Ionicons name="navigate" size={16} color={colors.teal} />}
+            style={{ minHeight: 40, paddingHorizontal: 12 }}
+          />
+        </View>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {driverId ? <Avatar name={adultName(data, driverId) ?? '?'} size={36} color={data.families.find((f) => f.id === data.adults.find((a) => a.id === driverId)?.family_id)?.color} /> : null}

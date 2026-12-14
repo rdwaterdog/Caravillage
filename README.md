@@ -30,6 +30,12 @@ You need a computer (Mac or Windows) and your phone on the same Wi-Fi.
    ```
 6. A QR code appears. **iPhone:** open the Camera app and point it at the code. **Android:** open Expo Go and tap "Scan QR code".
 
+**If the phone says "Something went wrong" or "Failed to download remote update":** the phone can't reach the computer.
+- On the phone, give Expo Go permission to use the local network (Android: Settings > Apps > Expo Go > Permissions > Nearby devices / Local network; iPhone: Settings > Expo Go > Local Network).
+- Make sure the phone and computer are on the same Wi-Fi (not mobile data or a guest network).
+- On Windows, set the Wi-Fi network to **Private** and allow **Node.js** through Windows Firewall.
+- Or skip all that with `npx expo start --tunnel`.
+
 The app opens in **demo mode** with three made-up families. Everything you change stays on your phone.
 On the Families tab you can "see the app as" another parent to check how alerts look for them.
 

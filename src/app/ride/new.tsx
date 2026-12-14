@@ -4,6 +4,7 @@ import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Button, Card, Chip, DateField, Field, Label, Screen, T, TimeField, Toggle } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { today } from '@/lib/dates';
+import { navigateTo } from '@/lib/maps';
 import { colors, kindStyle } from '@/lib/theme';
 import type { GroupData, Leg, RideDraft, RideKind } from '@/lib/types';
 
@@ -99,7 +100,15 @@ export default function NewRide() {
         {on ? (
           <>
             <TimeField label="Time" value={d[timeKey]} onChange={(v) => set(timeKey, v)} />
-            <Field label="Where" placeholder="School, gym, address…" value={d[locKey]} onChangeText={(v) => set(locKey, v)} />
+            <Field
+              label="Where"
+              placeholder="Full address works best for maps"
+              value={d[locKey]}
+              onChangeText={(v) => set(locKey, v)}
+            />
+            {d[locKey].trim() ? (
+              <Button kind="ghost" label="Check it on the map" onPress={() => navigateTo(d[locKey])} style={{ alignSelf: 'flex-start', minHeight: 40 }} />
+            ) : null}
             {!isDrop && d.dropoff_location && d.pickup_location !== d.dropoff_location ? (
               <Button kind="ghost" label="Same place as drop off" onPress={() => set('pickup_location', d.dropoff_location)} style={{ alignSelf: 'flex-start' }} />
             ) : null}
