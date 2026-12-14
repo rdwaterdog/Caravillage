@@ -28,7 +28,7 @@ export interface Backend {
   saveRide(draft: RideDraft, meId: string | null, id?: string, repeatWeeks?: number): Promise<string[]>;
   deleteRide(id: string): Promise<void>;
   setDriver(rideId: string, leg: Leg, adultId: string | null): Promise<void>;
-  addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null): Promise<void>;
+  addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null, etaMinutes?: number | null): Promise<void>;
   addFamily(name: string, color: string): Promise<Family>;
   addAdult(familyId: string, name: string, phone: string | null): Promise<Adult>;
   addKid(familyId: string, name: string): Promise<Kid>;
@@ -112,8 +112,8 @@ export class DemoBackend implements Backend {
     await this.persist();
   }
 
-  async addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null) {
-    this.data.events.push({ id: uid(), ride_id: rideId, leg, kind, by_adult_id: byAdultId, at: new Date().toISOString() });
+  async addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null, etaMinutes: number | null = null) {
+    this.data.events.push({ id: uid(), ride_id: rideId, leg, kind, by_adult_id: byAdultId, eta_minutes: etaMinutes, at: new Date().toISOString() });
     await this.persist();
   }
 
@@ -278,8 +278,8 @@ export class LiveBackend implements Backend {
     must(await this.sb.from('rides').update({ [col]: adultId }).eq('id', rideId));
   }
 
-  async addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null) {
-    must(await this.sb.from('ride_events').insert({ ride_id: rideId, leg, kind, by_adult_id: byAdultId }));
+  async addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null, etaMinutes: number | null = null) {
+    must(await this.sb.from('ride_events').insert({ ride_id: rideId, leg, kind, by_adult_id: byAdultId, eta_minutes: etaMinutes }));
   }
 
   async addFamily(name: string, color: string) {

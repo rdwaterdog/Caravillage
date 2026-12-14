@@ -15,6 +15,7 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
   const { me, act } = useData();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [etaOpen, setEtaOpen] = useState(false);
   const time = leg === 'dropoff' ? ride.dropoff_time : ride.pickup_time;
   const where = leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
   const driverId = leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
@@ -36,10 +37,17 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
     }
   };
 
-  const mark = async (kind: RideEventKind) => {
+  const mark = async (kind: RideEventKind, etaMinutes: number | null = null) => {
     setBusy(kind);
+    setEtaOpen(false);
     try {
-      await act((b) => b.addEvent(ride.id, leg, kind, me?.id ?? null), { type: 'status', rideId: ride.id, leg, kind });
+      await act((b) => b.addEvent(ride.id, leg, kind, me?.id ?? null, etaMinutes), {
+        type: 'status',
+        rideId: ride.id,
+        leg,
+        kind,
+        etaMinutes,
+      });
     } catch (e) {
       Alert.alert('Could not save', String(e));
     } finally {
@@ -95,6 +103,29 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
           {driverId ? <Chip label="No driver yet" on={false} onPress={() => setDriver(null)} /> : null}
         </View>
       ) : null}
+      {!done.has('picked_up') ? (
+        etaOpen ? (
+          <View style={{ gap: 8 }}>
+            <T w="bold" size={14}>
+              Tell the families to be ready. How far away are you?
+            </T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[2, 5, 10, 15, 20].map((m) => (
+                <Chip key={m} label={`${m} min`} on={false} onPress={() => mark('on_the_way', m)} />
+              ))}
+              <Chip label="Cancel" on={false} onPress={() => setEtaOpen(false)} />
+            </View>
+          </View>
+        ) : (
+          <Button
+            kind={done.has('on_the_way') ? 'secondary' : 'primary'}
+            label={done.has('on_the_way') ? 'On my way ✓ (send again)' : 'On my way: tell them to be ready'}
+            onPress={() => setEtaOpen(true)}
+            busy={busy === 'on_the_way'}
+            icon={<Ionicons name="car" size={18} color={done.has('on_the_way') ? colors.teal : '#fff'} />}
+          />
+        )
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
           style={{ flex: 1 }}
@@ -113,7 +144,12 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
       </View>
       {events.map((e) => (
         <T key={e.id} size={13} color={colors.muted}>
-          {e.kind === 'picked_up' ? 'Picked up' : 'Dropped off'} at{' '}
+          {e.kind === 'on_the_way'
+            ? `On the way${e.eta_minutes ? ` (about ${e.eta_minutes} min)` : ''}`
+            : e.kind === 'picked_up'
+              ? 'Picked up'
+              : 'Dropped off'}{' '}
+          at{' '}
           {new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
           {e.by_adult_id ? ` by ${adultName(data, e.by_adult_id)}` : ''}
         </T>

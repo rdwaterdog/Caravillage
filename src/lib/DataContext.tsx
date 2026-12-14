@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DemoBackend, LiveBackend, type Backend } from './backend';
 import { getPushToken, showLocal } from './notifications';
+import { useReminderSetting, useRideReminders } from './reminders';
 import { isLive, supabase } from './supabase';
 import type { Adult, AlertTrigger, GroupData } from './types';
 
@@ -15,6 +16,9 @@ interface Ctx {
   refresh(): Promise<void>;
   /** Run a change, alert the right people, then reload. */
   act<T>(fn: (b: Backend) => Promise<T>, trigger?: AlertTrigger | ((r: T) => AlertTrigger | AlertTrigger[] | null)): Promise<T>;
+  /** Minutes before each ride to remind this phone (0 = off). null while loading. */
+  reminderMinutes: number | null;
+  setReminderMinutes(m: number): Promise<void>;
   /** Demo only: switch who "I" am, to see the app as another parent. */
   setDemoMe?(adultId: string): Promise<void>;
   resetDemo?(): Promise<void>;
@@ -30,6 +34,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(!isLive);
   const pushSaved = useRef(false);
+  const [reminderMinutes, setReminderMinutes] = useReminderSetting();
+  useRideReminders(data, meId, reminderMinutes);
 
   const refresh = useCallback(async () => {
     try {
@@ -94,6 +100,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       myFamilyId: me?.family_id ?? null,
       refresh,
       act,
+      reminderMinutes,
+      setReminderMinutes,
     };
     if (backend instanceof DemoBackend) {
       base.setDemoMe = async (id: string) => {
@@ -106,7 +114,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       };
     }
     return base;
-  }, [backend, loading, error, signedIn, data, meId, refresh, act]);
+  }, [backend, loading, error, signedIn, data, meId, refresh, act, reminderMinutes, setReminderMinutes]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

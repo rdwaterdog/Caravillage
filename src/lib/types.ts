@@ -1,6 +1,6 @@
 export type RideKind = 'school' | 'sports' | 'sleepover' | 'other';
 export type Leg = 'dropoff' | 'pickup';
-export type RideEventKind = 'picked_up' | 'dropped_off';
+export type RideEventKind = 'on_the_way' | 'picked_up' | 'dropped_off';
 
 export interface Group {
   id: string;
@@ -55,6 +55,8 @@ export interface RideEvent {
   leg: Leg;
   kind: RideEventKind;
   by_adult_id: string | null;
+  /** For 'on_the_way': minutes until the driver arrives. */
+  eta_minutes?: number | null;
   at: string;
 }
 
@@ -101,4 +103,4 @@ export type AlertTrigger =
   | { type: 'ride_created'; rideId: string }
   | { type: 'ride_updated'; rideId: string }
   | { type: 'driver_assigned'; rideId: string; leg: Leg }
-  | { type: 'status'; rideId: string; leg: Leg; kind: RideEventKind };
+  | { type: 'status'; rideId: string; leg: Leg; kind: RideEventKind; etaMinutes?: number | null };

@@ -50,6 +50,7 @@ This lets every family see the same rides. Do it once.
 1. Go to https://supabase.com, sign up, and click **New project**. Name it `caravillage`, pick a strong database password (save it somewhere), choose the region closest to you.
 2. When it's ready, open **SQL Editor** (left side), click **New query**, paste everything from
    [`supabase/migrations/20261214000000_init.sql`](supabase/migrations/20261214000000_init.sql), and click **Run**. You should see "Success".
+   Then do the same for each other file in [`supabase/migrations`](supabase/migrations), in name order.
 3. Open **Authentication > Sign In / Providers > Email** and make sure Email is on.
    Then open **Authentication > Email Templates > Magic Link** and add this line to the email:
    `Your Caravillage code is {{ .Token }}` (that's the 6-digit code people type into the app). Save.

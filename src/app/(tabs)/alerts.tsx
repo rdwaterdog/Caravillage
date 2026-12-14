@@ -9,7 +9,7 @@ import { askPermission } from '@/lib/notifications';
 import { colors } from '@/lib/theme';
 
 export default function AlertsScreen() {
-  const { data, me, myFamilyId, act } = useData();
+  const { data, me, myFamilyId, act, reminderMinutes, setReminderMinutes } = useData();
   const [tab, setTab] = useState<'feed' | 'settings'>('feed');
   const [cName, setCName] = useState('');
   const [cPhone, setCPhone] = useState('');
@@ -90,6 +90,26 @@ export default function AlertsScreen() {
               const ok = await askPermission();
               Alert.alert(ok ? 'Notifications are on' : 'Notifications are off', ok ? undefined : 'You can turn them on in your phone Settings.');
             }} />
+          </Card>
+
+          <Card>
+            <T w="heavy" size={16}>
+              Remind me before rides
+            </T>
+            <T size={13} color={colors.muted}>
+              This phone reminds you before each ride: “Be ready” for your kids’ rides, and “Time to head out” when
+              you’re the driver. Drivers can also tap “On my way” on a ride to tell families they’re coming.
+            </T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[0, 10, 15, 30, 60].map((m) => (
+                <Chip
+                  key={m}
+                  label={m === 0 ? 'Off' : m === 60 ? '1 hour before' : `${m} min before`}
+                  on={reminderMinutes === m}
+                  onPress={() => setReminderMinutes(m)}
+                />
+              ))}
+            </View>
           </Card>
 
           <Card>

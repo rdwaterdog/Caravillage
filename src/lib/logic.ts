@@ -87,6 +87,15 @@ export function alertText(data: GroupData, ride: Ride, trigger: AlertTrigger): {
     }
     case 'status': {
       const where = trigger.leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
+      if (trigger.kind === 'on_the_way') {
+        const driverId = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+        const eta = trigger.etaMinutes ? `in about ${trigger.etaMinutes} min` : 'soon';
+        const pickupSpot = trigger.leg === 'pickup' && where ? ` at ${where}` : '';
+        return {
+          title: `Be ready: ${kids}`,
+          body: `${adultName(data, driverId) ?? 'The driver'} is on the way and will be there ${eta}${pickupSpot}. (${ride.title})`,
+        };
+      }
       const verb = trigger.kind === 'picked_up' ? 'Picked up' : 'Dropped off';
       return { title: `${verb}: ${kids}`, body: `${ride.title}${where ? `, ${where}` : ''}.` };
     }

@@ -13,7 +13,7 @@ type Trigger =
   | { type: 'ride_created'; rideId: string }
   | { type: 'ride_updated'; rideId: string }
   | { type: 'driver_assigned'; rideId: string; leg: Leg }
-  | { type: 'status'; rideId: string; leg: Leg; kind: 'picked_up' | 'dropped_off' };
+  | { type: 'status'; rideId: string; leg: Leg; kind: 'on_the_way' | 'picked_up' | 'dropped_off'; etaMinutes?: number | null };
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -96,6 +96,14 @@ Deno.serve(async (req) => {
       }
       case 'status': {
         const where = trigger.leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
+        if (trigger.kind === 'on_the_way') {
+          const d = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+          const eta = trigger.etaMinutes ? `in about ${trigger.etaMinutes} min` : 'soon';
+          const spot = trigger.leg === 'pickup' && where ? ` at ${where}` : '';
+          title = `Be ready: ${kidNames}`;
+          body = `${name(d)} is on the way and will be there ${eta}${spot}. (${ride.title})`;
+          break;
+        }
         title = `${trigger.kind === 'picked_up' ? 'Picked up' : 'Dropped off'}: ${kidNames}`;
         body = `${ride.title}${where ? `, ${where}` : ''}.`;
         break;

@@ -11,7 +11,7 @@ function LegBox({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg }) 
   const driverId = leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
   const isDrop = leg === 'dropoff';
   const ev = lastEvent(data, ride.id, leg);
-  const status = ev ? (ev.kind === 'dropped_off' ? 'Done' : 'On the way') : null;
+  const status = ev ? { on_the_way: 'Driver on the way', picked_up: 'Riding now', dropped_off: 'Done' }[ev.kind] : null;
   return (
     <View style={{ flex: 1, backgroundColor: isDrop ? colors.tealTint : colors.orangeTint, borderRadius: 12, padding: 10, gap: 2 }}>
       <T w="heavy" size={11} color={isDrop ? colors.teal : colors.orange} style={{ letterSpacing: 0.5, textTransform: 'uppercase' }}>
