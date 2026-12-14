@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { Alert } from '@/lib/dialog';
 import { Button, Card, Chip, DateField, Field, Label, Screen, T, TimeField, Toggle } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { today } from '@/lib/dates';

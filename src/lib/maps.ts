@@ -1,4 +1,5 @@
-import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
+import { ActionSheetIOS, Linking, Platform } from 'react-native';
+import { Alert } from './dialog';
 
 const googleDirections = (q: string) =>
   `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}&travelmode=driving`;

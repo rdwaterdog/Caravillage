@@ -1,5 +1,5 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { useState, type ReactNode } from 'react';
+import { createElement, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -185,8 +185,39 @@ function PickerButton({ text, placeholder, onPress }: { text: string; placeholde
   );
 }
 
+/** In a web browser the native picker isn't available, so use the browser's own date/time input. */
+function WebInput({ type, value, onChange }: { type: 'date' | 'time'; value: string; onChange: (v: string) => void }) {
+  return createElement('input', {
+    type,
+    value,
+    step: type === 'time' ? 300 : undefined,
+    onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+    style: {
+      fontFamily: fonts.regular,
+      fontSize: 15,
+      color: colors.text,
+      border: `1.5px solid ${colors.border}`,
+      borderRadius: 12,
+      padding: '11px 12px',
+      minHeight: 46,
+      width: '100%',
+      boxSizing: 'border-box',
+      backgroundColor: '#fff',
+      outline: 'none',
+    },
+  });
+}
+
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
+  if (Platform.OS === 'web') {
+    return (
+      <View>
+        <Label>{label}</Label>
+        <WebInput type="date" value={value} onChange={(v) => v && onChange(v)} />
+      </View>
+    );
+  }
   const onPick = (e: DateTimePickerEvent, d?: Date) => {
     if (Platform.OS === 'android') setOpen(false);
     if (e.type === 'set' && d) onChange(toISODate(d));
@@ -212,6 +243,14 @@ export function TimeField({
   onChange: (v: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  if (Platform.OS === 'web') {
+    return (
+      <View style={{ flex: 1 }}>
+        <Label>{label}</Label>
+        <WebInput type="time" value={value ?? ''} onChange={(v) => onChange(v || null)} />
+      </View>
+    );
+  }
   const onPick = (e: DateTimePickerEvent, d?: Date) => {
     if (Platform.OS === 'android') setOpen(false);
     if (e.type === 'set' && d) onChange(dateToTime(d));

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Alert } from '@/lib/dialog';
 import { router } from 'expo-router';
 import { Button, Card, Chip, Empty, Field, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { useData } from '@/lib/DataContext';

@@ -36,6 +36,8 @@ You need a computer (Mac or Windows) and your phone on the same Wi-Fi.
 - On Windows, set the Wi-Fi network to **Private** and allow **Node.js** through Windows Firewall.
 - Or skip all that with `npx expo start --tunnel`.
 
+You can also press **w** in the terminal to open the app in your computer's web browser.
+
 The app opens in **demo mode** with three made-up families. Everything you change stays on your phone.
 On the Families tab you can "see the app as" another parent to check how alerts look for them.
 

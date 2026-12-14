@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Alert } from '@/lib/dialog';
 import { Avatar, Button, Card, Chip, Empty, KindBadge, Screen, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { prettyDate, prettyTime } from '@/lib/dates';

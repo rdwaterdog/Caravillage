@@ -1,6 +1,7 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { Alert } from '@/lib/dialog';
 import { Button, Card, Chip, Field, Screen, Segmented, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { supabase } from '@/lib/supabase';

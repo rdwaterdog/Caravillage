@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, Pressable, Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
+import { Alert } from '@/lib/dialog';
 import { Avatar, Button, Card, Chip, Field, Screen, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { supabase } from '@/lib/supabase';
