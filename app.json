@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.caravillage.app"
+      "package": "com.caravillage.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -51,6 +52,12 @@
     "scheme": "caravillage",
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "caravillage",
+    "extra": {
+      "eas": {
+        "projectId": "371bb376-9ac8-4df9-9d3c-cd99f2c724e0"
+      }
     }
   }
 }
