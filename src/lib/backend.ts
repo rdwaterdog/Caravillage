@@ -12,6 +12,7 @@ import type {
   Kid,
   Leg,
   Ride,
+  RideCar,
   RideDraft,
   RideEventKind,
 } from './types';
@@ -29,6 +30,14 @@ export interface Backend {
   deleteRide(id: string): Promise<void>;
   setDriver(rideId: string, leg: Leg, adultId: string | null): Promise<void>;
   addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null, etaMinutes?: number | null): Promise<void>;
+  /** Open seats in the main driver's car on a leg. */
+  setSeats(rideId: string, leg: Leg, seats: number | null): Promise<void>;
+  addCar(rideId: string, leg: Leg, driverId: string | null, seats: number): Promise<RideCar>;
+  updateCar(id: string, patch: Partial<Pick<RideCar, 'driver_id' | 'seats' | 'kid_ids'>>): Promise<void>;
+  removeCar(id: string): Promise<void>;
+  /** Live only: this parent's private calendar feed token. */
+  calendarToken?(): Promise<string | null>;
+  resetCalendarToken?(): Promise<string | null>;
   addFamily(name: string, color: string): Promise<Family>;
   addAdult(familyId: string, name: string, phone: string | null): Promise<Adult>;
   addKid(familyId: string, name: string): Promise<Kid>;
@@ -44,7 +53,7 @@ export interface Backend {
 
 // ---------------------------------------------------------------- demo (on-device only)
 
-const DEMO_KEY = 'caravillage.demo.v1';
+const DEMO_KEY = 'caravillage.demo.v2';
 
 export class DemoBackend implements Backend {
   mode = 'demo' as const;
@@ -61,6 +70,7 @@ export class DemoBackend implements Backend {
       if (raw) {
         const parsed = JSON.parse(raw);
         this.data = parsed.data;
+        this.data.cars ??= []; // saved before cars existed
         this.meId = parsed.meId;
       } else {
         const d = makeDemoData();
@@ -103,6 +113,7 @@ export class DemoBackend implements Backend {
   async deleteRide(id: string) {
     this.data.rides = this.data.rides.filter((r) => r.id !== id);
     this.data.events = this.data.events.filter((e) => e.ride_id !== id);
+    this.data.cars = this.data.cars.filter((c) => c.ride_id !== id);
     await this.persist();
   }
 
@@ -114,6 +125,30 @@ export class DemoBackend implements Backend {
 
   async addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null, etaMinutes: number | null = null) {
     this.data.events.push({ id: uid(), ride_id: rideId, leg, kind, by_adult_id: byAdultId, eta_minutes: etaMinutes, at: new Date().toISOString() });
+    await this.persist();
+  }
+
+  async setSeats(rideId: string, leg: Leg, seats: number | null) {
+    const r = this.data.rides.find((x) => x.id === rideId);
+    if (r) r[leg === 'dropoff' ? 'dropoff_seats' : 'pickup_seats'] = seats;
+    await this.persist();
+  }
+
+  async addCar(rideId: string, leg: Leg, driverId: string | null, seats: number) {
+    const c: RideCar = { id: uid(), ride_id: rideId, leg, driver_id: driverId, seats, kid_ids: [] };
+    this.data.cars.push(c);
+    await this.persist();
+    return c;
+  }
+
+  async updateCar(id: string, patch: Partial<Pick<RideCar, 'driver_id' | 'seats' | 'kid_ids'>>) {
+    const c = this.data.cars.find((x) => x.id === id);
+    if (c) Object.assign(c, patch);
+    await this.persist();
+  }
+
+  async removeCar(id: string) {
+    this.data.cars = this.data.cars.filter((c) => c.id !== id);
     await this.persist();
   }
 
@@ -145,9 +180,13 @@ export class DemoBackend implements Backend {
         if (r.dropoff_driver_id === id) r.dropoff_driver_id = null;
         if (r.pickup_driver_id === id) r.pickup_driver_id = null;
       });
+      this.data.cars.forEach((c) => {
+        if (c.driver_id === id) c.driver_id = null;
+      });
     } else {
       this.data.kids = this.data.kids.filter((k) => k.id !== id);
       this.data.rides.forEach((r) => (r.passenger_ids = r.passenger_ids.filter((p) => p !== id)));
+      this.data.cars.forEach((c) => (c.kid_ids = c.kid_ids.filter((k) => k !== id)));
     }
     this.data.follows = this.data.follows.filter((f) => f.target_id !== id && f.adult_id !== id);
     await this.persist();
@@ -179,7 +218,7 @@ export class DemoBackend implements Backend {
   async notify(trigger: AlertTrigger, meId: string | null) {
     const ride = this.data.rides.find((r) => r.id === trigger.rideId);
     if (!ride) return null;
-    const { adultIds } = recipientsFor(this.data, ride);
+    const { adultIds } = recipientsFor(this.data, ride, trigger);
     const msg = alertText(this.data, ride, trigger);
     const at = new Date().toISOString();
     adultIds.forEach((adult_id) => this.data.alerts.push({ id: uid(), adult_id, ride_id: ride.id, at, ...msg }));
@@ -213,14 +252,16 @@ export class LiveBackend implements Backend {
     if (!me) return { data: null, meId: null };
 
     const groupId = must(await this.sb.rpc('my_group_id')) as string;
-    const [group, families, adults, kids, rides, passengers, events, follows, contacts, alerts] = await Promise.all([
+    const [group, families, adults, kids, rides, passengers, events, cars, follows, contacts, alerts] = await Promise.all([
       this.sb.from('groups').select('*').eq('id', groupId).single(),
       this.sb.from('families').select('*').order('name'),
       this.sb.from('adults').select('*').order('name'),
       this.sb.from('kids').select('*').order('name'),
-      this.sb.from('rides').select('*').gte('date', addDays(new Date().toISOString().slice(0, 10), -60)).order('date'),
+      // A year back, so the fair share report can cover a school year.
+      this.sb.from('rides').select('*').gte('date', addDays(new Date().toISOString().slice(0, 10), -365)).order('date'),
       this.sb.from('ride_passengers').select('*'),
       this.sb.from('ride_events').select('*'),
+      this.sb.from('ride_cars').select('*').order('created_at'),
       this.sb.from('follows').select('*'),
       this.sb.from('extra_contacts').select('*'),
       this.sb.from('alerts').select('*').order('at', { ascending: false }).limit(100),
@@ -236,6 +277,7 @@ export class LiveBackend implements Backend {
         passenger_ids: pRows.filter((p) => p.ride_id === r.id).map((p) => p.kid_id),
       })),
       events: must(events),
+      cars: must(cars),
       follows: must(follows),
       contacts: must(contacts),
       alerts: must(alerts),
@@ -280,6 +322,33 @@ export class LiveBackend implements Backend {
 
   async addEvent(rideId: string, leg: Leg, kind: RideEventKind, byAdultId: string | null, etaMinutes: number | null = null) {
     must(await this.sb.from('ride_events').insert({ ride_id: rideId, leg, kind, by_adult_id: byAdultId, eta_minutes: etaMinutes }));
+  }
+
+  async setSeats(rideId: string, leg: Leg, seats: number | null) {
+    const col = leg === 'dropoff' ? 'dropoff_seats' : 'pickup_seats';
+    must(await this.sb.from('rides').update({ [col]: seats }).eq('id', rideId));
+  }
+
+  async addCar(rideId: string, leg: Leg, driverId: string | null, seats: number) {
+    return must(
+      await this.sb.from('ride_cars').insert({ ride_id: rideId, leg, driver_id: driverId, seats, kid_ids: [] }).select().single(),
+    ) as RideCar;
+  }
+
+  async updateCar(id: string, patch: Partial<Pick<RideCar, 'driver_id' | 'seats' | 'kid_ids'>>) {
+    must(await this.sb.from('ride_cars').update(patch).eq('id', id));
+  }
+
+  async removeCar(id: string) {
+    must(await this.sb.from('ride_cars').delete().eq('id', id));
+  }
+
+  async calendarToken() {
+    return must(await this.sb.rpc('my_calendar_token')) as string | null;
+  }
+
+  async resetCalendarToken() {
+    return must(await this.sb.rpc('reset_my_calendar_token')) as string | null;
   }
 
   async addFamily(name: string, color: string) {

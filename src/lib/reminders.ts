@@ -4,7 +4,7 @@ import { SchedulableTriggerInputTypes } from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { addDays, prettyTime, timeToDate, fromISODate, today } from './dates';
-import { adultName, kidsOf, kidsLabel } from './logic';
+import { adultName, carOfDriver, carsFor, kidsOf } from './logic';
 import { askPermission } from './notifications';
 import type { GroupData, Leg } from './types';
 
@@ -61,20 +61,22 @@ export async function scheduleReminders(data: GroupData, meId: string | null, mi
     for (const leg of ['dropoff', 'pickup'] as Leg[]) {
       const time = leg === 'dropoff' ? ride.dropoff_time : ride.pickup_time;
       if (!time) continue;
-      const driverId = leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+      const myCar = carOfDriver(data, ride, leg, meId);
       const where = leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
       const at = new Date(timeToDate(time, fromISODate(ride.date)).getTime() - minutes * 60_000);
       if (at.getTime() <= now) continue;
-      if (driverId === meId) {
+      if (myCar) {
+        const riders = myCar.kids.map((k) => k.name).join(', ') || 'the riders';
         jobs.push({
           id: `${PREFIX}${ride.id}-${leg}`,
           at,
           title: `Time to head out: ${ride.title}`,
-          body: `${leg === 'dropoff' ? 'Drop off' : 'Pick up'} ${kidsLabel(data, ride)} at ${prettyTime(time)}${where ? `, ${where}` : ''}. Tap "On my way" in the app when you leave.`,
+          body: `${leg === 'dropoff' ? 'Drop off' : 'Pick up'} ${riders} at ${prettyTime(time)}${where ? `, ${where}` : ''}. Tap "On my way" in the app when you leave.`,
         });
       } else if (myKids.length) {
         const names = myKids.map((k) => k.name).join(' and ');
-        const who = adultName(data, driverId);
+        const car = carsFor(data, ride, leg).find((c) => c.kids.some((k) => k.family_id === me.family_id));
+        const who = adultName(data, car?.driverId ?? null);
         jobs.push({
           id: `${PREFIX}${ride.id}-${leg}`,
           at,

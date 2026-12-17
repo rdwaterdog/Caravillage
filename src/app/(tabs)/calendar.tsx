@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { RideCard } from '@/components/RideCard';
-import { Empty, Screen, Segmented, T } from '@/components/ui';
+import { Button, Empty, Screen, Segmented, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { addDays, dayName, dayNum, monthRange, prettyDate, today, weekStart } from '@/lib/dates';
 import { isFamilyRide, sortRides } from '@/lib/logic';
@@ -35,6 +36,22 @@ export default function CalendarScreen() {
       <T w="heavy" size={26}>
         Calendar
       </T>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button
+          kind="secondary"
+          style={{ flex: 1 }}
+          label="Sync to my calendar"
+          onPress={() => router.push('/calendar-sync')}
+          icon={<Ionicons name="sync" size={16} color={colors.teal} />}
+        />
+        <Button
+          kind="secondary"
+          style={{ flex: 1 }}
+          label="Fair share"
+          onPress={() => router.push('/report')}
+          icon={<Ionicons name="stats-chart" size={16} color={colors.teal} />}
+        />
+      </View>
       <Segmented
         value={scope}
         onChange={setScope}

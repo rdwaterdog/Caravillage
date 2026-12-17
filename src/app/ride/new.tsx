@@ -31,6 +31,26 @@ function DriverPicker({ data, value, onChange }: { data: GroupData; value: strin
   );
 }
 
+function SeatsPicker({ value, riders, onChange }: { value: number | null; riders: number; onChange: (v: number | null) => void }) {
+  const short = value !== null && riders > value;
+  return (
+    <View>
+      <Label>Open seats for kids</Label>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Chip label="Not sure" on={value === null} onPress={() => onChange(null)} />
+        {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+          <Chip key={n} label={String(n)} on={value === n} onPress={() => onChange(n)} />
+        ))}
+      </View>
+      {short ? (
+        <T size={13} w="bold" color={colors.warn} style={{ marginTop: 6 }}>
+          {riders} riders but {value} seats. After saving, another parent can tap “Add a car” on the ride.
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
 export default function NewRide() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { data, act } = useData();
@@ -49,6 +69,8 @@ export default function NewRide() {
           pickup_time: '15:10',
           pickup_location: '',
           pickup_driver_id: null,
+          dropoff_seats: null,
+          pickup_seats: null,
           notes_drivers: '',
           notes_passengers: '',
           passenger_ids: [],
@@ -90,6 +112,7 @@ export default function NewRide() {
     const timeKey = isDrop ? 'dropoff_time' : 'pickup_time';
     const locKey = isDrop ? 'dropoff_location' : 'pickup_location';
     const drvKey = isDrop ? 'dropoff_driver_id' : 'pickup_driver_id';
+    const seatKey = isDrop ? 'dropoff_seats' : 'pickup_seats';
     const on = d[timeKey] !== null;
     return (
       <Card style={{ borderTopWidth: 4, borderTopColor: isDrop ? colors.teal : colors.orange }}>
@@ -110,6 +133,7 @@ export default function NewRide() {
               <Button kind="ghost" label="Same place as drop off" onPress={() => set('pickup_location', d.dropoff_location)} style={{ alignSelf: 'flex-start' }} />
             ) : null}
             <DriverPicker data={data} value={d[drvKey]} onChange={(v) => set(drvKey, v)} />
+            <SeatsPicker value={d[seatKey] ?? null} riders={d.passenger_ids.length} onChange={(v) => set(seatKey, v)} />
           </>
         ) : (
           <T color={colors.muted}>No {isDrop ? 'drop off' : 'pick up'} for this ride.</T>

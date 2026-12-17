@@ -43,10 +43,39 @@ A ride is one outing with two legs:
 - An in-app **Alerts** feed lists recent alerts.
 - Push notifications go through Expo's free push service.
 
+## Added 2026-12 (after comparing with Carpool-Kids)
+Carpool-Kids reviewers' top complaints are one driver per event and no seat counts, and it charges for
+driving reports and calendar sync. Caravillage now has, free:
+
+### Seats and extra cars
+- Each leg's main driver can set **open seats** (when creating the ride or on the ride).
+- **Add a car: I'll drive too** adds an extra car on a leg (`ride_cars` table). Riders that don't fit
+  move into the new car automatically; **Choose riders** moves kids between cars. Riders not in an
+  extra car ride with the main driver.
+- A yellow banner and the ride card say "needs N more seats" when riders outnumber seats. The
+  "Need driver" filter on the Rides tab includes rides short of seats.
+- With several cars, each driver marks their own car (On my way / Picked up / Dropped off), and only
+  the parents of kids in that car are alerted.
+
+### Fair share report (Calendar tab > Fair share)
+- Counts **trips** (one car, one leg) driven per family and adult over 30 days, 90 days or the school
+  year (from Aug 1).
+- Each trip is shared between the families whose kids rode in that car, giving each family's
+  **fair share**. Families are listed most-behind first with a nudge, plus the number of rides in
+  the next two weeks that still need a driver.
+
+### Calendar sync (Calendar tab > Sync to my calendar)
+- Live: a private per-parent feed (`calendar` edge function, `calendar_feeds` table) for
+  **My family** or **Whole group**, with buttons for Google Calendar and Apple Calendar and a link to
+  share. Titles say "🚗 John drives" for your family's drives, "Mia: Practice pick up, Rosa drives"
+  for your kids' rides. Times are local (floating) times. The link can be replaced if it leaks.
+- Every ride leg has **Add to my calendar** (Google Calendar link).
+- Demo mode on the web can download an .ics file.
+
 ## Not in v1 (next)
 - v1.1: Text (SMS) alerts through Twilio for extra contacts and anyone who opts in. Needs a Twilio account (about $1/month per number + ~1¢ per text).
 - v1.2: Import events from calendar feeds (iCal links from Skyward, team sites, Google Calendar) and share/paste an event into "New ride".
-- Later: recurring rules beyond weekly copies, swap requests, maps/directions, live location.
+- Later: recurring rules beyond weekly copies, kid mode, "can't drive this week" and swap requests, live location, weather/cancel-all button.
 
 ## How it's built
 - **App**: React Native with Expo (SDK 58), Expo Router, TypeScript. Teal look (#0F766E), Nunito font.

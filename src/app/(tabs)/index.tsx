@@ -6,7 +6,7 @@ import { RideCard } from '@/components/RideCard';
 import { Avatar, Empty, Screen, Segmented, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { prettyDate, today } from '@/lib/dates';
-import { isFamilyRide, sortRides } from '@/lib/logic';
+import { isFamilyRide, sortRides, seatCheck } from '@/lib/logic';
 import { colors } from '@/lib/theme';
 
 export default function RidesScreen() {
@@ -20,7 +20,9 @@ export default function RidesScreen() {
     if (scope === 'mine') rides = rides.filter((r) => isFamilyRide(data, r, myFamilyId));
     if (scope === 'open')
       rides = rides.filter(
-        (r) => (r.dropoff_time && !r.dropoff_driver_id) || (r.pickup_time && !r.pickup_driver_id),
+        (r) =>
+          (r.dropoff_time && (!r.dropoff_driver_id || seatCheck(data, r, 'dropoff').short > 0)) ||
+          (r.pickup_time && (!r.pickup_driver_id || seatCheck(data, r, 'pickup').short > 0)),
       );
     const byDate = new Map<string, typeof rides>();
     rides.forEach((r) => byDate.set(r.date, [...(byDate.get(r.date) ?? []), r]));

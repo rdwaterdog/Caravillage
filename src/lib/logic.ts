@@ -1,6 +1,7 @@
 import { prettyDate, prettyTime, sortKey } from './dates';
 import type { Adult, AlertTrigger, GroupData, Kid, Leg, Ride } from './types';
 
+
 export const legLabel = (leg: Leg) => (leg === 'dropoff' ? 'Drop off' : 'Pick up');
 
 export function adultName(data: GroupData, id: string | null): string | null {
@@ -36,7 +37,7 @@ export function familyOfAdult(data: GroupData, adultId: string | null): string |
 export function isFamilyRide(data: GroupData, ride: Ride, familyId: string | null): boolean {
   if (!familyId) return false;
   const kidFams = kidsOf(data, ride).map((k) => k.family_id);
-  const driverFams = [ride.dropoff_driver_id, ride.pickup_driver_id].map((d) => familyOfAdult(data, d));
+  const driverFams = allDriverIds(data, ride).map((d) => familyOfAdult(data, d));
   return kidFams.includes(familyId) || driverFams.includes(familyId);
 }
 
@@ -47,17 +48,105 @@ export function lastEvent(data: GroupData, rideId: string, leg: Leg) {
     .at(-1);
 }
 
+// ---------------------------------------------------------------- cars and seats
+
+export const legTime = (ride: Ride, leg: Leg) => (leg === 'dropoff' ? ride.dropoff_time : ride.pickup_time);
+export const legPlace = (ride: Ride, leg: Leg) => (leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location);
+export const legDriver = (ride: Ride, leg: Leg) => (leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id);
+export const legSeats = (ride: Ride, leg: Leg) => (leg === 'dropoff' ? ride.dropoff_seats : ride.pickup_seats) ?? null;
+
+export interface CarView {
+  /** 'main' for the leg's main driver, otherwise the extra car's id. */
+  id: string;
+  isMain: boolean;
+  driverId: string | null;
+  /** Open seats for riders, null when the driver hasn't said. */
+  seats: number | null;
+  kids: Kid[];
+}
+
+/** Every car on a leg. Riders not placed in an extra car ride with the main driver. */
+export function carsFor(data: GroupData, ride: Ride, leg: Leg): CarView[] {
+  const riders = kidsOf(data, ride);
+  const extras = (data.cars ?? []).filter((c) => c.ride_id === ride.id && c.leg === leg);
+  const placed = new Set(extras.flatMap((c) => c.kid_ids));
+  return [
+    {
+      id: 'main',
+      isMain: true,
+      driverId: legDriver(ride, leg),
+      seats: legSeats(ride, leg),
+      kids: riders.filter((k) => !placed.has(k.id)),
+    },
+    ...extras.map((c) => ({
+      id: c.id,
+      isMain: false,
+      driverId: c.driver_id,
+      seats: c.seats,
+      kids: riders.filter((k) => c.kid_ids.includes(k.id)),
+    })),
+  ];
+}
+
+/** Seats against riders on one leg. short is how many riders have no seat yet. */
+export function seatCheck(data: GroupData, ride: Ride, leg: Leg) {
+  const cars = carsFor(data, ride, leg);
+  const riders = kidsOf(data, ride).length;
+  const known = cars.every((c) => c.seats !== null);
+  const seats = known ? cars.reduce((n, c) => n + (c.seats ?? 0), 0) : null;
+  return {
+    cars: cars.length,
+    riders,
+    /** Total open seats, or null while a driver hasn't said how many. */
+    seats,
+    short: seats === null ? 0 : Math.max(0, riders - seats),
+    overfull: cars.filter((c) => c.seats !== null && c.kids.length > c.seats),
+  };
+}
+
+/** Everyone driving any car on the ride (or on one leg). */
+export function allDriverIds(data: GroupData, ride: Ride, leg?: Leg): string[] {
+  const legs: Leg[] = leg ? [leg] : ['dropoff', 'pickup'];
+  const ids = legs.flatMap((l) => carsFor(data, ride, l).map((c) => c.driverId));
+  return [...new Set(ids.filter((d): d is string => !!d))];
+}
+
+/** The car this adult drives on a leg, if any. */
+export function carOfDriver(data: GroupData, ride: Ride, leg: Leg, adultId: string | null | undefined) {
+  if (!adultId) return undefined;
+  return carsFor(data, ride, leg).find((c) => c.driverId === adultId);
+}
+
+/**
+ * Which kids and drivers an alert is about. A status from one driver on a leg with several cars
+ * is only about the kids in that driver's car.
+ */
+function alertScope(data: GroupData, ride: Ride, trigger?: AlertTrigger) {
+  if (trigger?.type === 'status') {
+    const cars = carsFor(data, ride, trigger.leg);
+    const car = carOfDriver(data, ride, trigger.leg, trigger.byAdultId);
+    if (car && cars.length > 1) return { kids: car.kids, drivers: car.driverId ? [car.driverId] : [] };
+  }
+  return { kids: kidsOf(data, ride), drivers: allDriverIds(data, ride) };
+}
+
+const namesOf = (kids: Kid[]) => {
+  const names = kids.map((k) => k.name);
+  if (names.length === 0) return 'No riders yet';
+  if (names.length <= 3) return names.join(', ');
+  return `${names.slice(0, 3).join(', ')} +${names.length - 3}`;
+};
+
 /**
  * Who should hear about something that happened on a ride:
  * - every adult in a family that has a kid on the ride (parents, automatically)
- * - the drivers of the ride
+ * - the drivers of the ride (every car)
  * - adults who follow one of the riding kids or one of the drivers
  * Extra contacts are returned separately (texts, later).
  */
-export function recipientsFor(data: GroupData, ride: Ride) {
-  const kids = kidsOf(data, ride);
+export function recipientsFor(data: GroupData, ride: Ride, trigger?: AlertTrigger) {
+  const { kids, drivers } = alertScope(data, ride, trigger);
   const kidFamilies = new Set(kids.map((k) => k.family_id));
-  const drivers = [ride.dropoff_driver_id, ride.pickup_driver_id].filter((d): d is string => !!d);
   const adultIds = new Set<string>();
   data.adults.filter((a) => kidFamilies.has(a.family_id)).forEach((a) => adultIds.add(a.id));
   drivers.forEach((d) => adultIds.add(d));
@@ -70,7 +159,7 @@ export function recipientsFor(data: GroupData, ride: Ride) {
 }
 
 export function alertText(data: GroupData, ride: Ride, trigger: AlertTrigger): { title: string; body: string } {
-  const kids = kidsLabel(data, ride);
+  const kids = namesOf(alertScope(data, ride, trigger).kids);
   const when = prettyDate(ride.date);
   switch (trigger.type) {
     case 'ride_created':
@@ -78,17 +167,17 @@ export function alertText(data: GroupData, ride: Ride, trigger: AlertTrigger): {
     case 'ride_updated':
       return { title: `Ride changed: ${ride.title}`, body: `${when}. Check the times and drivers.` };
     case 'driver_assigned': {
-      const id = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
-      const t = trigger.leg === 'dropoff' ? ride.dropoff_time : ride.pickup_time;
+      const id = trigger.adultId ?? legDriver(ride, trigger.leg);
+      const extra = trigger.adultId && trigger.adultId !== legDriver(ride, trigger.leg);
       return {
-        title: `${adultName(data, id) ?? 'Someone'} is driving`,
-        body: `${legLabel(trigger.leg)} for ${ride.title}, ${when} ${prettyTime(t)}.`,
+        title: `${adultName(data, id) ?? 'Someone'} is driving${extra ? ' a second car' : ''}`,
+        body: `${legLabel(trigger.leg)} for ${ride.title}, ${when} ${prettyTime(legTime(ride, trigger.leg))}.`,
       };
     }
     case 'status': {
-      const where = trigger.leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
+      const where = legPlace(ride, trigger.leg);
       if (trigger.kind === 'on_the_way') {
-        const driverId = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+        const driverId = trigger.byAdultId ?? legDriver(ride, trigger.leg);
         const eta = trigger.etaMinutes ? `in about ${trigger.etaMinutes} min` : 'soon';
         const pickupSpot = trigger.leg === 'pickup' && where ? ` at ${where}` : '';
         return {

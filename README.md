@@ -3,6 +3,10 @@
 A carpool app for families who share the driving. One app for iPhone and Android.
 
 - Rides with a **drop off** and a **pick up**, each with its own time, place and driver
+- **Seats and extra cars**: each driver says how many seats they have; big teams add more cars and
+  the app shows who rides in which car, and warns when there aren't enough seats
+- **Fair share** report: who has driven, compared with each family's share
+- **Calendar sync** to Google Calendar, Apple Calendar or Outlook
 - Pick riders from any family, add notes for drivers and for riders
 - **My family** and **Whole group** calendars
 - Alerts for parents when their kids are picked up or dropped off, plus follows for other kids and drivers
@@ -93,6 +97,18 @@ Pick up and drop off alerts are sent by a small server function.
 Note: on Android, push notifications don't work inside Expo Go. They work in a test build of the app
 (`npx eas-cli@latest build --profile development --platform android`). iPhone test builds need an
 Apple Developer account ($99/year). Until then, the in-app **Alerts** tab still shows every alert.
+
+### Calendar sync (rides in Google or Apple Calendar)
+
+Each parent gets a private calendar link (Calendar tab > **Sync to my calendar**). Calendar apps
+check it on their own, so new and changed rides show up without doing anything. It needs one more
+server function, deployed without sign-in checks because calendar apps can't sign in
+(the private link itself is the key):
+```
+npx supabase functions deploy calendar --no-verify-jwt
+```
+In demo mode you can still try it: open the app in a web browser (press **w**) and use
+**Download calendar file (.ics)**, or tap **Add to my calendar** on any ride.
 
 ### Text messages (coming in v1.1)
 

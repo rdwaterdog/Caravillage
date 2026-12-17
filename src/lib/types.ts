@@ -43,6 +43,9 @@ export interface Ride {
   pickup_time: string | null;
   pickup_location: string;
   pickup_driver_id: string | null;
+  /** Open seats in the main driver's car for each leg (null = not said). */
+  dropoff_seats?: number | null;
+  pickup_seats?: number | null;
   notes_drivers: string;
   notes_passengers: string;
   passenger_ids: string[];
@@ -58,6 +61,19 @@ export interface RideEvent {
   /** For 'on_the_way': minutes until the driver arrives. */
   eta_minutes?: number | null;
   at: string;
+}
+
+/**
+ * An extra car on one leg of a ride, for when one car isn't enough (big teams).
+ * Riders not put in an extra car ride with the leg's main driver.
+ */
+export interface RideCar {
+  id: string;
+  ride_id: string;
+  leg: Leg;
+  driver_id: string | null;
+  seats: number;
+  kid_ids: string[];
 }
 
 export interface Follow {
@@ -92,6 +108,7 @@ export interface GroupData {
   kids: Kid[];
   rides: Ride[];
   events: RideEvent[];
+  cars: RideCar[];
   follows: Follow[];
   contacts: ExtraContact[];
   alerts: Alert[];
@@ -102,5 +119,5 @@ export type RideDraft = Omit<Ride, 'id' | 'group_id' | 'created_by'>;
 export type AlertTrigger =
   | { type: 'ride_created'; rideId: string }
   | { type: 'ride_updated'; rideId: string }
-  | { type: 'driver_assigned'; rideId: string; leg: Leg }
-  | { type: 'status'; rideId: string; leg: Leg; kind: RideEventKind; etaMinutes?: number | null };
+  | { type: 'driver_assigned'; rideId: string; leg: Leg; adultId?: string | null }
+  | { type: 'status'; rideId: string; leg: Leg; kind: RideEventKind; etaMinutes?: number | null; byAdultId?: string | null };

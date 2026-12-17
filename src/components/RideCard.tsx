@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { prettyDate, prettyTime } from '@/lib/dates';
-import { adultName, kidsLabel, lastEvent } from '@/lib/logic';
+import { adultName, carsFor, kidsLabel, lastEvent, seatCheck } from '@/lib/logic';
 import { cardShadow, colors } from '@/lib/theme';
 import type { GroupData, Leg, Ride } from '@/lib/types';
 import { KindBadge, T } from './ui';
@@ -11,6 +11,8 @@ function LegBox({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg }) 
   const driverId = leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
   const isDrop = leg === 'dropoff';
   const ev = lastEvent(data, ride.id, leg);
+  const extraCars = carsFor(data, ride, leg).length - 1;
+  const { short } = seatCheck(data, ride, leg);
   const status = ev ? { on_the_way: 'Driver on the way', picked_up: 'Riding now', dropped_off: 'Done' }[ev.kind] : null;
   return (
     <View style={{ flex: 1, backgroundColor: isDrop ? colors.tealTint : colors.orangeTint, borderRadius: 12, padding: 10, gap: 2 }}>
@@ -20,12 +22,18 @@ function LegBox({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg }) 
       {time ? (
         <T w="bold" size={14} color={driverId ? colors.text : colors.warn}>
           {adultName(data, driverId) ?? 'Needs a driver'}
+          {extraCars > 0 ? ` +${extraCars} car${extraCars > 1 ? 's' : ''}` : ''}
         </T>
       ) : (
         <T size={14} color={colors.muted}>
           None
         </T>
       )}
+      {time && short > 0 ? (
+        <T w="bold" size={12} color={colors.warn}>
+          Needs {short} more seat{short > 1 ? 's' : ''}
+        </T>
+      ) : null}
       {status ? (
         <T w="bold" size={12} color={colors.muted}>
           {status}

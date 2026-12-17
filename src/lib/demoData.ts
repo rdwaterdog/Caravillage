@@ -1,5 +1,5 @@
 import { addDays, today, weekStart } from './dates';
-import type { GroupData, Ride } from './types';
+import type { GroupData, Ride, RideCar } from './types';
 
 /** Made-up families so the app can be tried before Supabase is set up. */
 export function makeDemoData(): { data: GroupData; meId: string } {
@@ -25,6 +25,31 @@ export function makeDemoData(): { data: GroupData; meId: string } {
   });
 
   const rides: Ride[] = [];
+  // Four past weeks of school runs, so the fair share report has history.
+  // The Nguyens (a5, a6) have driven less than their share.
+  const pastDrop = ['a1', 'a3', 'a2', 'a4', 'a1'];
+  const pastPick = ['a2', 'a4', 'a3', 'a1', 'a5'];
+  for (let w = 4; w >= 1; w--) {
+    for (let i = 0; i < 5; i++) {
+      rides.push(
+        base({
+          id: `past-${w}-${i}`,
+          title: 'School run',
+          kind: 'school',
+          date: addDays(mon, i - 7 * w),
+          dropoff_time: '07:40',
+          dropoff_location: 'Lincoln Elementary, front loop',
+          dropoff_driver_id: pastDrop[(i + w) % 5],
+          dropoff_seats: 4,
+          pickup_time: '15:10',
+          pickup_location: 'Lincoln Elementary, side lot',
+          pickup_driver_id: pastPick[(i + w) % 5],
+          pickup_seats: 4,
+          passenger_ids: ['k1', 'k3', 'k5'],
+        }),
+      );
+    }
+  }
   for (let i = 0; i < 5; i++) {
     const d = addDays(mon, i);
     rides.push(
@@ -39,6 +64,8 @@ export function makeDemoData(): { data: GroupData; meId: string } {
         pickup_time: '15:10',
         pickup_location: 'Lincoln Elementary, side lot',
         pickup_driver_id: i === 3 ? null : ['a2', 'a4', 'a6', 'a2', 'a4'][i],
+        dropoff_seats: 4,
+        pickup_seats: 4,
         passenger_ids: ['k1', 'k3', 'k5'],
         notes_drivers: 'Kids sit in the back. Mia needs a booster.',
       }),
@@ -67,10 +94,12 @@ export function makeDemoData(): { data: GroupData; meId: string } {
       dropoff_time: '18:00',
       dropoff_location: 'Jefferson Middle School',
       dropoff_driver_id: 'a6',
+      dropoff_seats: 3,
       pickup_time: '20:00',
       pickup_location: 'Jefferson Middle School',
       pickup_driver_id: 'a1',
-      passenger_ids: ['k2', 'k6'],
+      pickup_seats: 3,
+      passenger_ids: ['k2', 'k6', 'k1', 'k3', 'k4'],
       notes_drivers: 'Park by the north doors. Game might run late.',
     }),
     base({
@@ -97,6 +126,9 @@ export function makeDemoData(): { data: GroupData; meId: string } {
     }),
   );
 
+  // Basketball pick up needs two cars: Luis takes Sofia and Diego.
+  const cars: RideCar[] = [{ id: 'car-1', ride_id: 'bb-1', leg: 'pickup', driver_id: 'a3', seats: 3, kid_ids: ['k3', 'k4'] }];
+
   const data: GroupData = {
     group: { id: g, name: 'Lincoln Carpool Crew', invite_code: 'DEMO42' },
     families: [fam('f1', 'Walker', '#0F766E'), fam('f2', 'Garcia', '#2563EB'), fam('f3', 'Nguyen', '#C2410C')],
@@ -118,6 +150,7 @@ export function makeDemoData(): { data: GroupData; meId: string } {
     ],
     rides,
     events: [],
+    cars,
     follows: [],
     contacts: [
       { id: 'c1', family_id: 'f1', name: 'Grandma Walker', phone: '555-0100', email: null, wants_texts: true },
