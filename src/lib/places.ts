@@ -95,7 +95,11 @@ async function osmSuggest(input: string, signal: AbortSignal): Promise<PlaceSugg
     params.set('lat', String(here.latitude));
     params.set('lon', String(here.longitude));
   }
-  const res = await fetch(`https://photon.komoot.io/api/?${params}`, { signal });
+  const res = await fetch(`https://photon.komoot.io/api/?${params}`, {
+    signal,
+    // The public Photon server turns away requests that don't say which app they come from.
+    headers: { 'User-Agent': 'Caravillage/1.0 (carpool app)', Accept: 'application/json' },
+  });
   if (!res.ok) throw new Error(`Photon ${res.status}`);
   const json = (await res.json()) as {
     features?: {
@@ -126,13 +130,57 @@ async function osmSuggest(input: string, signal: AbortSignal): Promise<PlaceSugg
   return out;
 }
 
-/** Suggestions from Google when a key is set, otherwise from OpenStreetMap. Never throws. */
+
+// ---------------------------------------------------------------- last resort: the phone's own map search
+
+async function deviceSuggest(input: string): Promise<PlaceSuggestion[]> {
+  const hits = await Location.geocodeAsync(input);
+  const out: PlaceSuggestion[] = [];
+  const seen = new Set<string>();
+  for (const h of hits.slice(0, 3)) {
+    const [a] = await Location.reverseGeocodeAsync({ latitude: h.latitude, longitude: h.longitude });
+    if (!a) continue;
+    const street = a.street ? [a.streetNumber, a.street].filter(Boolean).join(' ') : '';
+    const named = a.name && a.name !== a.streetNumber && a.name !== street ? a.name : '';
+    const main = named || street || a.city || input;
+    const secondary = [named ? street : '', a.city, a.region].filter(Boolean).join(', ');
+    const value = secondary ? `${main}, ${secondary}` : main;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    out.push({ id: `d:${value}`, main, secondary, value, source: 'osm' });
+  }
+  return out;
+}
+
+// If OpenStreetMap search is down or turns us away, rest it for a few minutes.
+let osmPausedUntil = 0;
+
+/** Suggestions from Google when a key is set, then OpenStreetMap, then the phone's own map search. Never throws. */
 export async function searchPlaces(input: string, sessionToken: string, signal: AbortSignal): Promise<PlaceSuggestion[]> {
   if (input.trim().length < 3) return [];
+  if (GOOGLE_KEY) {
+    try {
+      return await googleSuggest(input, sessionToken, signal);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return [];
+      console.log('Google place search failed, trying others.', String(e));
+    }
+  }
+  if (Date.now() >= osmPausedUntil) {
+    try {
+      const r = await osmSuggest(input, signal);
+      if (r.length) return r;
+    } catch (e) {
+      if ((e as Error).name === 'AbortError' || signal.aborted) return [];
+      osmPausedUntil = Date.now() + 5 * 60_000;
+      console.log('OpenStreetMap place search unavailable, using the phone instead.', String(e));
+    }
+  }
+  if (signal.aborted) return [];
   try {
-    return GOOGLE_KEY ? await googleSuggest(input, sessionToken, signal) : await osmSuggest(input, signal);
+    return await deviceSuggest(input);
   } catch (e) {
-    if ((e as Error).name !== 'AbortError') console.warn('place search failed', e);
+    console.log('Phone place search failed.', String(e));
     return [];
   }
 }
