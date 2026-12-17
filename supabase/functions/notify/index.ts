@@ -17,7 +17,7 @@ type Trigger =
       type: 'status';
       rideId: string;
       leg: Leg;
-      kind: 'on_the_way' | 'picked_up' | 'dropped_off';
+      kind: 'on_the_way' | 'arrived' | 'picked_up' | 'dropped_off';
       etaMinutes?: number | null;
       byAdultId?: string | null;
     };
@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     const famIds = (families ?? []).map((f) => f.id);
     const [{ data: adults }, { data: kids }, { data: pass }, { data: follows }, { data: contacts }, { data: cars }] = await Promise.all([
       db.from('adults').select('id,name,family_id').in('family_id', famIds),
-      db.from('kids').select('id,name,family_id').in('family_id', famIds),
+      db.from('kids').select('id,name,family_id,user_id').in('family_id', famIds),
       db.from('ride_passengers').select('kid_id').eq('ride_id', ride.id),
       db.from('follows').select('*'),
       db.from('extra_contacts').select('*').in('family_id', famIds),
@@ -133,24 +133,71 @@ Deno.serve(async (req) => {
           body = `${name(d)} is on the way and will be there ${eta}${spot}. (${ride.title})`;
           break;
         }
+        if (trigger.kind === 'arrived') {
+          const d = trigger.byAdultId ?? (trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id);
+          title = `Ride is here: ${kidNames}`;
+          body = `${name(d)} is here${where ? ` at ${where}` : ''}. (${ride.title})`;
+          break;
+        }
         title = `${trigger.kind === 'picked_up' ? 'Picked up' : 'Dropped off'}: ${kidNames}`;
         body = `${ride.title}${where ? `, ${where}` : ''}.`;
         break;
       }
     }
 
+    // Kids with their own phone (view only) hear about their rides, worded for them.
+    // Not pick up / drop off: they were there.
+    const kidsHear = trigger.type !== 'status' || trigger.kind === 'on_the_way' || trigger.kind === 'arrived';
+    const kidIds = kidsHear ? rideKids.filter((k) => k.user_id).map((k) => k.id) : [];
+    let kidTitle = title;
+    let kidBody = body;
+    {
+      const when = prettyDate(ride.date);
+      if (trigger.type === 'ride_created') {
+        kidBody = `${when}. Open the app to see who's driving.`;
+      } else if (trigger.type === 'ride_updated') {
+        kidTitle = `Your ride changed: ${ride.title}`;
+        kidBody = `${when}. Check the new times.`;
+      } else if (trigger.type === 'driver_assigned') {
+        const main = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+        kidTitle = `${name(trigger.adultId ?? main)} is driving you`;
+      } else if (trigger.type === 'status') {
+        const d = name(trigger.byAdultId ?? (trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id));
+        const where = trigger.leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
+        if (trigger.kind === 'arrived') {
+          kidTitle = 'Your ride is here!';
+          kidBody = `${d} is here${where ? ` at ${where}` : ''}. (${ride.title})`;
+        } else {
+          const eta = trigger.etaMinutes ? `in about ${trigger.etaMinutes} min` : 'soon';
+          kidTitle = `${d} is on the way`;
+          kidBody = `Get ready! They'll be there ${eta}${where ? ` at ${where}` : ''}. (${ride.title})`;
+        }
+      }
+    }
+
     const ids = [...recipients];
-    if (ids.length) {
-      await db.from('alerts').insert(ids.map((adult_id) => ({ adult_id, ride_id: ride.id, title, body })));
-      const { data: tokens } = await db.from('push_tokens').select('token').in('adult_id', ids);
-      const messages = (tokens ?? []).map((t) => ({
-        to: t.token,
-        title,
-        body,
-        sound: 'default',
-        channelId: 'rides',
-        data: { rideId: ride.id },
-      }));
+    const push = (t: { token: string }, ti: string, bo: string) => ({
+      to: t.token,
+      title: ti,
+      body: bo,
+      sound: 'default',
+      channelId: 'rides',
+      data: { rideId: ride.id },
+    });
+    if (ids.length || kidIds.length) {
+      const rows = [
+        ...ids.map((adult_id) => ({ adult_id, ride_id: ride.id, title, body })),
+        ...kidIds.map((kid_id) => ({ kid_id, ride_id: ride.id, title: kidTitle, body: kidBody })),
+      ];
+      await db.from('alerts').insert(rows);
+      const [{ data: tokens }, { data: kidTokens }] = await Promise.all([
+        ids.length ? db.from('push_tokens').select('token').in('adult_id', ids) : Promise.resolve({ data: [] }),
+        kidIds.length ? db.from('push_tokens').select('token').in('kid_id', kidIds) : Promise.resolve({ data: [] }),
+      ]);
+      const messages = [
+        ...(tokens ?? []).map((t) => push(t, title, body)),
+        ...(kidTokens ?? []).map((t) => push(t, kidTitle, kidBody)),
+      ];
       for (let i = 0; i < messages.length; i += 100) {
         await fetch('https://exp.host/--/api/v2/push/send', {
           method: 'POST',
@@ -177,7 +224,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return json({ alerted: ids.length, texts });
+    return json({ alerted: ids.length, kids: kidIds.length, texts });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

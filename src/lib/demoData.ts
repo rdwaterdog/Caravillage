@@ -141,7 +141,7 @@ export function makeDemoData(): { data: GroupData; meId: string } {
       adult('a6', 'f3', 'Lan Nguyen'),
     ],
     kids: [
-      kid('k1', 'f1', 'Mia'),
+      { ...kid('k1', 'f1', 'Mia'), user_id: 'demo-k1' }, // Mia has her own phone
       kid('k2', 'f1', 'Jack'),
       kid('k3', 'f2', 'Sofia'),
       kid('k4', 'f2', 'Diego'),

@@ -13,6 +13,8 @@ export default function Welcome() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [who, setWho] = useState<'parent' | 'kid'>('parent');
+  const [kidCode, setKidCode] = useState('');
   const [busy, setBusy] = useState(false);
 
   const [mode, setMode] = useState<'join' | 'create'>('join');
@@ -47,6 +49,20 @@ export default function Welcome() {
     run(async () => {
       const { error } = await supabase!.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
       if (error) throw error;
+    });
+
+  // Kids don't need an email: the phone signs in anonymously and claims the code a parent made.
+  const kidSignIn = () =>
+    run(async () => {
+      const { error } = await supabase!.auth.signInAnonymously();
+      if (error) throw error;
+      const { error: claimError } = await supabase!.rpc('claim_kid_login_code', { code: kidCode.trim() });
+      if (claimError) {
+        await supabase!.auth.signOut();
+        throw claimError;
+      }
+      await refresh();
+      router.replace('/');
     });
 
   const lookUp = () =>
@@ -96,21 +112,41 @@ export default function Welcome() {
 
         {!signedIn ? (
           <Card>
-            <T w="heavy" size={18}>
-              Sign in
-            </T>
-            <Field label="Email" placeholder="you@example.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-            {sent ? (
+            <Segmented
+              value={who}
+              onChange={setWho}
+              options={[
+                { value: 'parent', label: 'I’m a parent' },
+                { value: 'kid', label: 'I’m a kid' },
+              ]}
+            />
+            {who === 'kid' ? (
               <>
                 <T size={14} color={colors.muted}>
-                  We emailed you a code. Type it here.
+                  Ask your parent to open Families, tap “Set up phone” next to your name, and give you the code.
                 </T>
-                <Field label="Code" placeholder="123456" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" />
-                <Button label="Sign in" onPress={verify} busy={busy} disabled={code.trim().length < 6} />
-                <Button kind="ghost" label="Send a new code" onPress={sendCode} />
+                <Field label="Code from your parent" placeholder="AB12CD" value={kidCode} onChangeText={setKidCode} autoCapitalize="characters" />
+                <Button label="See my rides" onPress={kidSignIn} busy={busy} disabled={kidCode.trim().length < 6} />
               </>
             ) : (
-              <Button label="Email me a code" onPress={sendCode} busy={busy} disabled={!email.includes('@')} />
+              <>
+                <T w="heavy" size={18}>
+                  Sign in
+                </T>
+                <Field label="Email" placeholder="you@example.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+                {sent ? (
+                  <>
+                    <T size={14} color={colors.muted}>
+                      We emailed you a code. Type it here.
+                    </T>
+                    <Field label="Code" placeholder="123456" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" />
+                    <Button label="Sign in" onPress={verify} busy={busy} disabled={code.trim().length < 6} />
+                    <Button kind="ghost" label="Send a new code" onPress={sendCode} />
+                  </>
+                ) : (
+                  <Button label="Email me a code" onPress={sendCode} busy={busy} disabled={!email.includes('@')} />
+                )}
+              </>
             )}
           </Card>
         ) : (
