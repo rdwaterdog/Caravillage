@@ -41,3 +41,6 @@ yarn-error.*
 /android
 .env
 .env.local
+
+# Firebase service account keys (upload to expo.dev, never commit)
+*firebase-adminsdk*.json

@@ -94,11 +94,26 @@ Pick up and drop off alerts are sent by a small server function.
    npx supabase functions deploy notify
    ```
    (The project ref is the part of your Project URL before `.supabase.co`.)
-3. Push to phones also needs an Expo account (free): run `npx eas-cli@latest init` once.
+3. Push to phones needs a real app build (not Expo Go). See **Real app build** below.
 
-Note: on Android, push notifications don't work inside Expo Go. They work in a test build of the app
-(`npx eas-cli@latest build --profile development --platform android`). iPhone test builds need an
-Apple Developer account ($99/year). Until then, the in-app **Alerts** tab still shows every alert.
+### Real app build (Android)
+
+A real build is the app installed on its own, with pop-up alerts. It is also what goes to the
+Play Store later.
+
+1. Firebase (free, carries Android pop-up alerts): at https://console.firebase.google.com create a
+   project, add an Android app with package name `com.caravillage.app`, and download
+   `google-services.json` into this folder (it is already in the repo).
+2. In Firebase: gear icon > Project settings > Service accounts > **Generate new private key**.
+   Upload that file at https://expo.dev > caravillage > Credentials > Android >
+   com.caravillage.app > FCM V1 service account key. Never put this key file in the repo.
+3. Build: `npx eas-cli@latest build --profile preview --platform android`. When it finishes,
+   open the link on the Android phone and install the app.
+
+The Supabase address and key come from EAS environment variables (environment "preview" and
+"production"), the same values as in `.env`.
+
+iPhone builds need an Apple Developer account ($99/year).
 
 ### Calendar sync (rides in Google or Apple Calendar)
 
