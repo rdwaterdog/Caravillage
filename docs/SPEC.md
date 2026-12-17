@@ -84,4 +84,4 @@ driving reports and calendar sync. Caravillage now has, free:
 - **Demo mode**: with no Supabase keys set, the app runs on the phone alone with made-up families, so it can be tried right away in Expo Go.
 
 ## Data model (Supabase)
-`groups`, `families`, `adults` (linked to a sign-in via `user_id`), `kids`, `rides`, `ride_passengers`, `ride_events` (picked up / dropped off), `follows`, `extra_contacts`, `push_tokens`, `alerts`. See `supabase/migrations/`.
+`groups`, `families`, `adults` (linked to a sign-in via `user_id`), `kids` (a kid's own view-only phone sign-in via `user_id`), `rides`, `ride_passengers`, `ride_events` (on the way / I'm here / picked up / dropped off), `follows`, `extra_contacts`, `push_tokens` and `alerts` (each for a parent or a kid), `kid_login_codes`. See `supabase/migrations/`.

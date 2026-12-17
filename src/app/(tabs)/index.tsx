@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { KidRides } from '@/components/KidViews';
 import { RideCard } from '@/components/RideCard';
 import { Avatar, Empty, Screen, Segmented, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
@@ -9,7 +10,12 @@ import { prettyDate, today } from '@/lib/dates';
 import { isFamilyRide, sortRides, seatCheck } from '@/lib/logic';
 import { colors } from '@/lib/theme';
 
-export default function RidesScreen() {
+export default function RidesTab() {
+  const { isKid } = useData();
+  return isKid ? <KidRides /> : <RidesScreen />;
+}
+
+function RidesScreen() {
   const { data, me, myFamilyId, backend } = useData();
   const [scope, setScope] = useState<'mine' | 'all' | 'open'>('mine');
 

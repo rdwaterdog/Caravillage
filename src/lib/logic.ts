@@ -1,5 +1,5 @@
 import { prettyDate, prettyTime, sortKey } from './dates';
-import type { Adult, AlertTrigger, GroupData, Kid, Leg, Ride } from './types';
+import type { Adult, AlertTrigger, GroupData, Kid, Leg, Ride, RideEventKind } from './types';
 
 
 export const legLabel = (leg: Leg) => (leg === 'dropoff' ? 'Drop off' : 'Pick up');
@@ -155,7 +155,49 @@ export function recipientsFor(data: GroupData, ride: Ride, trigger?: AlertTrigge
     if (f.target_type === 'adult' && drivers.includes(f.target_id)) adultIds.add(f.adult_id);
   }
   const contacts = data.contacts.filter((c) => kidFamilies.has(c.family_id));
-  return { adultIds: [...adultIds], contacts };
+  // Kids with their own phone hear about their own rides, but not pick up / drop off (they were there).
+  const kidIds = trigger && kidsHear(trigger) ? kids.filter((k) => !!k.user_id).map((k) => k.id) : [];
+  return { adultIds: [...adultIds], kidIds, contacts };
+}
+
+/** Which alerts go to a kid's own phone. */
+export function kidsHear(trigger: AlertTrigger): boolean {
+  return trigger.type !== 'status' || trigger.kind === 'on_the_way' || trigger.kind === 'arrived';
+}
+
+/** The driver of the car a kid rides in on a leg. */
+export function driverForKid(data: GroupData, ride: Ride, leg: Leg, kidId: string): string | null {
+  return carsFor(data, ride, leg).find((c) => c.kids.some((k) => k.id === kidId))?.driverId ?? null;
+}
+
+/** Alert wording for a kid's own phone ("you"). */
+export function kidAlertText(data: GroupData, ride: Ride, trigger: AlertTrigger): { title: string; body: string } {
+  const when = prettyDate(ride.date);
+  switch (trigger.type) {
+    case 'ride_created':
+      return { title: `New ride: ${ride.title}`, body: `${when}. Open the app to see who's driving.` };
+    case 'ride_updated':
+      return { title: `Your ride changed: ${ride.title}`, body: `${when}. Check the new times.` };
+    case 'driver_assigned': {
+      const id = trigger.adultId ?? legDriver(ride, trigger.leg);
+      return {
+        title: `${adultName(data, id) ?? 'Someone'} is driving you`,
+        body: `${legLabel(trigger.leg)} for ${ride.title}, ${when} ${prettyTime(legTime(ride, trigger.leg))}.`,
+      };
+    }
+    case 'status': {
+      const driver = adultName(data, trigger.byAdultId ?? legDriver(ride, trigger.leg)) ?? 'Your driver';
+      const where = legPlace(ride, trigger.leg);
+      if (trigger.kind === 'arrived') {
+        return { title: 'Your ride is here!', body: `${driver} is here${where ? ` at ${where}` : ''}. (${ride.title})` };
+      }
+      const eta = trigger.etaMinutes ? `in about ${trigger.etaMinutes} min` : 'soon';
+      return {
+        title: `${driver} is on the way`,
+        body: `Get ready! They'll be there ${eta}${where ? ` at ${where}` : ''}. (${ride.title})`,
+      };
+    }
+  }
 }
 
 export function alertText(data: GroupData, ride: Ride, trigger: AlertTrigger): { title: string; body: string } {
@@ -185,11 +227,25 @@ export function alertText(data: GroupData, ride: Ride, trigger: AlertTrigger): {
           body: `${adultName(data, driverId) ?? 'The driver'} is on the way and will be there ${eta}${pickupSpot}. (${ride.title})`,
         };
       }
+      if (trigger.kind === 'arrived') {
+        const driverId = trigger.byAdultId ?? legDriver(ride, trigger.leg);
+        return {
+          title: `Ride is here: ${kids}`,
+          body: `${adultName(data, driverId) ?? 'The driver'} is here${where ? ` at ${where}` : ''}. (${ride.title})`,
+        };
+      }
       const verb = trigger.kind === 'picked_up' ? 'Picked up' : 'Dropped off';
       return { title: `${verb}: ${kids}`, body: `${ride.title}${where ? `, ${where}` : ''}.` };
     }
   }
 }
+
+export const eventLabel: Record<RideEventKind, string> = {
+  on_the_way: 'On the way',
+  arrived: 'Driver is here',
+  picked_up: 'Picked up',
+  dropped_off: 'Dropped off',
+};
 
 export function initials(name: string): string {
   return name

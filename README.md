@@ -73,6 +73,8 @@ This lets every family see the same rides. Do it once.
 3. Open **Authentication > Sign In / Providers > Email** and make sure Email is on.
    Then open **Authentication > Email Templates > Magic Link** and add this line to the email:
    `Your Caravillage code is {{ .Token }}` (that's the 6-digit code people type into the app). Save.
+   On the same page, turn on **Allow anonymous sign-ins**. Kids' phones use it: kids sign in with a code
+   from a parent instead of an email.
 4. Open **Project Settings > API**. Copy the **Project URL** and the **anon public** key.
 5. In the app folder, copy `.env.example` to a new file named `.env` and paste the two values after the `=` signs.
 6. Stop the app (Ctrl+C in the terminal) and run `npx expo start` again.
@@ -109,6 +111,21 @@ npx supabase functions deploy calendar --no-verify-jwt
 ```
 In demo mode you can still try it: open the app in a web browser (press **w**) and use
 **Download calendar file (.ics)**, or tap **Add to my calendar** on any ride.
+
+### Kids' phones (view only)
+
+Kids with a phone can see their own rides and get alerts, but can't add or change anything.
+
+1. A parent opens **Families**, taps **Set up phone** next to their kid, and sends the 6-letter code
+   (it works once, for 24 hours).
+2. On the kid's phone: open Caravillage, tap **I'm a kid**, and type the code.
+
+The kid sees only rides they're on, and gets alerts when their driver taps **On my way** or
+**I'm here**, when a driver is picked, and when a ride changes, plus a reminder before each ride.
+Tap **Has phone** next to the kid to make a code for a new phone or to turn it off.
+This needs the kid accounts migration file and anonymous sign-ins (step 3 above), and
+`npx supabase functions deploy notify` again so kids get push alerts.
+In demo mode, Mia already has a phone: in **Families**, tap **Mia** under "Demo: see the app as".
 
 ### Text messages (coming in v1.1)
 

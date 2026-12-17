@@ -1,6 +1,6 @@
 export type RideKind = 'school' | 'sports' | 'sleepover' | 'other';
 export type Leg = 'dropoff' | 'pickup';
-export type RideEventKind = 'on_the_way' | 'picked_up' | 'dropped_off';
+export type RideEventKind = 'on_the_way' | 'arrived' | 'picked_up' | 'dropped_off';
 
 export interface Group {
   id: string;
@@ -27,6 +27,8 @@ export interface Kid {
   id: string;
   family_id: string;
   name: string;
+  /** Set when the kid has their own phone set up (view only). */
+  user_id?: string | null;
 }
 
 export interface Ride {
@@ -94,7 +96,9 @@ export interface ExtraContact {
 
 export interface Alert {
   id: string;
-  adult_id: string;
+  /** Who the alert is for: a parent or a kid with their own phone. */
+  adult_id: string | null;
+  kid_id?: string | null;
   ride_id: string | null;
   title: string;
   body: string;

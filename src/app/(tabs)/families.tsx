@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { Alert } from '@/lib/dialog';
@@ -6,7 +7,7 @@ import { Avatar, Button, Card, Chip, Field, Screen, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { supabase } from '@/lib/supabase';
 import { colors, familyColors } from '@/lib/theme';
-import type { Family } from '@/lib/types';
+import type { Family, Kid } from '@/lib/types';
 
 function AddPerson({ family, onDone }: { family: Family; onDone: () => void }) {
   const { act } = useData();
@@ -42,9 +43,58 @@ function AddPerson({ family, onDone }: { family: Family; onDone: () => void }) {
   );
 }
 
+/** A parent sets up their kid's own phone: view only, with alerts. */
+function useKidPhone() {
+  const { data, act, backend } = useData();
+  return (kid: Kid) => {
+    const first = kid.name.split(' ')[0];
+    const makeCode = async () => {
+      try {
+        const code = await act((b) => b.makeKidLoginCode(kid.id));
+        if (backend.mode === 'demo') {
+          Alert.alert(
+            `${first}'s phone is set up`,
+            `In the real app you'd get a code to type on ${first}'s phone. Try it: tap ${first} under "Demo: see the app as".`,
+          );
+          return;
+        }
+        Alert.alert(`Code for ${first}: ${code}`, `On ${first}'s phone, open Caravillage, tap "I'm a kid" and type this code. It works once, for 24 hours.`, [
+          { text: 'Done', style: 'cancel' },
+          {
+            text: 'Send it',
+            onPress: () =>
+              Share.share({
+                message: `${first}, get Caravillage on your phone, tap "I'm a kid" and type code ${code} to see your rides${data ? ` with ${data.group.name}` : ''}.`,
+              }),
+          },
+        ]);
+      } catch (e) {
+        Alert.alert('Could not make a code', String(e));
+      }
+    };
+    if (!kid.user_id) {
+      Alert.alert(
+        `Set up ${first}'s phone?`,
+        `${first} will see their own rides and get alerts like "your driver is on the way" and "your ride is here". Kids can't add or change rides.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Set up', onPress: makeCode },
+        ],
+      );
+      return;
+    }
+    Alert.alert(`${first}'s phone`, `${first} can see their rides and gets alerts. Make a new code for a new phone, or turn it off.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'New code', onPress: makeCode },
+      { text: 'Turn off', style: 'destructive', onPress: () => act((b) => b.unlinkKidPhone(kid.id)).catch((e) => Alert.alert('Could not turn off', String(e))) },
+    ]);
+  };
+}
+
 export default function FamiliesScreen() {
   const { data, me, act, backend, setDemoMe, resetDemo } = useData();
   const [adding, setAdding] = useState<string | null>(null);
+  const kidPhone = useKidPhone();
   const [newFam, setNewFam] = useState('');
   if (!data) return null;
 
@@ -100,21 +150,37 @@ export default function FamiliesScreen() {
               ) : null}
             </View>
             {[...adults.map((a) => ({ ...a, type: 'adult' as const })), ...kids.map((k) => ({ ...k, type: 'kid' as const }))].map((p) => (
-              <Pressable
-                key={p.id}
-                accessibilityRole="button"
-                accessibilityHint="Long press to remove"
-                onLongPress={() => confirmRemove(p.type, p.id, p.name)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-              >
-                <Avatar name={p.name} size={34} color={p.type === 'kid' ? f.color : '#64748B'} />
-                <T w="bold" size={15} style={{ flex: 1 }}>
-                  {p.name}
-                </T>
-                <T size={13} color={colors.muted}>
-                  {p.type === 'kid' ? 'Rider' : 'Driver'}
-                </T>
-              </Pressable>
+              <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Long press to remove"
+                  onLongPress={() => confirmRemove(p.type, p.id, p.name)}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                >
+                  <Avatar name={p.name} size={34} color={p.type === 'kid' ? f.color : '#64748B'} />
+                  <T w="bold" size={15} style={{ flex: 1 }}>
+                    {p.name}
+                  </T>
+                </Pressable>
+                {p.type === 'kid' && me?.family_id === f.id ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={p.user_id ? `${p.name}'s phone` : `Set up ${p.name}'s phone`}
+                    onPress={() => kidPhone(p)}
+                    hitSlop={8}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  >
+                    <Ionicons name={p.user_id ? 'phone-portrait' : 'phone-portrait-outline'} size={16} color={colors.teal} />
+                    <T w="bold" size={13} color={colors.teal}>
+                      {p.user_id ? 'Has phone' : 'Set up phone'}
+                    </T>
+                  </Pressable>
+                ) : (
+                  <T size={13} color={colors.muted}>
+                    {p.type === 'kid' ? (p.user_id ? 'Rider · has phone' : 'Rider') : 'Driver'}
+                  </T>
+                )}
+              </View>
             ))}
             {adding === f.id ? (
               <AddPerson family={f} onDone={() => setAdding(null)} />
@@ -149,6 +215,20 @@ export default function FamiliesScreen() {
               <Chip key={a.id} label={a.name} on={a.id === me?.id} onPress={() => setDemoMe(a.id)} />
             ))}
           </View>
+          {data.kids.some((k) => k.user_id) ? (
+            <>
+              <T size={13} color={colors.muted}>
+                Kids with their own phone (view only):
+              </T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {data.kids
+                  .filter((k) => k.user_id)
+                  .map((k) => (
+                    <Chip key={k.id} label={k.name} on={false} onPress={() => setDemoMe(k.id).then(() => router.replace('/'))} />
+                  ))}
+              </View>
+            </>
+          ) : null}
           <Button
             kind="danger"
             label="Reset demo data"

@@ -6,7 +6,7 @@ import { useData } from '@/lib/DataContext';
 import { colors, fonts } from '@/lib/theme';
 
 export default function TabsLayout() {
-  const { loading, data, error } = useData();
+  const { loading, data, error, isKid } = useData();
 
   if (loading) {
     return (
@@ -39,9 +39,10 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 11 },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Rides', tabBarIcon: icon('car-outline') }} />
-      <Tabs.Screen name="calendar" options={{ title: 'Calendar', tabBarIcon: icon('calendar-outline') }} />
-      <Tabs.Screen name="families" options={{ title: 'Families', tabBarIcon: icon('people-outline') }} />
+      <Tabs.Screen name="index" options={{ title: isKid ? 'My rides' : 'Rides', tabBarIcon: icon('car-outline') }} />
+      {/* Kids' phones only get their rides and alerts. */}
+      <Tabs.Screen name="calendar" options={{ title: 'Calendar', tabBarIcon: icon('calendar-outline'), href: isKid ? null : undefined }} />
+      <Tabs.Screen name="families" options={{ title: 'Families', tabBarIcon: icon('people-outline'), href: isKid ? null : undefined }} />
       <Tabs.Screen name="alerts" options={{ title: 'Alerts', tabBarIcon: icon('notifications-outline') }} />
     </Tabs>
   );

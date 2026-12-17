@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Alert } from '@/lib/dialog';
 import { PlaceField } from '@/components/PlaceField';
-import { Button, Card, Chip, DateField, Field, Label, Screen, T, TimeField, Toggle } from '@/components/ui';
+import { Button, Card, Chip, DateField, Empty, Field, Label, Screen, T, TimeField, Toggle } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { today } from '@/lib/dates';
 import { navigateTo } from '@/lib/maps';
@@ -52,6 +52,18 @@ function SeatsPicker({ value, riders, onChange }: { value: number | null; riders
 }
 
 export default function NewRide() {
+  const { isKid } = useData();
+  if (isKid) {
+    return (
+      <Screen>
+        <Empty title="Only parents can add or change rides" body="Ask a parent if your ride needs a change." />
+      </Screen>
+    );
+  }
+  return <NewRideForm />;
+}
+
+function NewRideForm() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { data, act } = useData();
   const existing = edit ? data?.rides.find((r) => r.id === edit) : undefined;
