@@ -4,7 +4,7 @@ import { SchedulableTriggerInputTypes } from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { addDays, prettyTime, timeToDate, fromISODate, today } from './dates';
-import { adultName, carOfDriver, carsFor, kidsOf } from './logic';
+import { adultName, carOfDriver, carsFor, driverForKid, kidsOf } from './logic';
 import { askPermission } from './notifications';
 import type { GroupData, Leg } from './types';
 
@@ -40,7 +40,7 @@ export function useReminderSetting() {
  * - the driver: "Time to head out"
  * Works without a server (local notifications), so it also works in demo mode and Expo Go.
  */
-export async function scheduleReminders(data: GroupData, meId: string | null, minutes: number) {
+export async function scheduleReminders(data: GroupData, meId: string | null, minutes: number, meKidId: string | null = null) {
   if (Platform.OS === 'web') return;
   const existing = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
@@ -48,14 +48,35 @@ export async function scheduleReminders(data: GroupData, meId: string | null, mi
       .filter((n) => n.identifier.startsWith(PREFIX))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
-  if (!meId || minutes <= 0) return;
-  const me = data.adults.find((a) => a.id === meId);
-  if (!me) return;
-
+  if ((!meId && !meKidId) || minutes <= 0) return;
   const now = Date.now();
   const end = addDays(today(), 7);
   const jobs: { id: string; at: Date; title: string; body: string }[] = [];
-  for (const ride of data.rides) {
+
+  // A kid's own phone: "Get ready" before each of their rides.
+  const kid = meKidId ? data.kids.find((k) => k.id === meKidId) : undefined;
+  if (kid) {
+    for (const ride of data.rides) {
+      if (ride.date < today() || ride.date > end || !ride.passenger_ids.includes(kid.id)) continue;
+      for (const leg of ['dropoff', 'pickup'] as Leg[]) {
+        const time = leg === 'dropoff' ? ride.dropoff_time : ride.pickup_time;
+        if (!time) continue;
+        const at = new Date(timeToDate(time, fromISODate(ride.date)).getTime() - minutes * 60_000);
+        if (at.getTime() <= now) continue;
+        const where = leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
+        const who = adultName(data, driverForKid(data, ride, leg, kid.id));
+        jobs.push({
+          id: `${PREFIX}${ride.id}-${leg}`,
+          at,
+          title: `Get ready: ${ride.title}`,
+          body: `${who ? `${who} is picking you up` : 'Your ride is'} at ${prettyTime(time)}${leg === 'pickup' && where ? `, ${where}` : ''}.`,
+        });
+      }
+    }
+  }
+
+  const me = meId ? data.adults.find((a) => a.id === meId) : undefined;
+  if (me) for (const ride of data.rides) {
     if (ride.date < today() || ride.date > end) continue;
     const myKids = kidsOf(data, ride).filter((k) => k.family_id === me.family_id);
     for (const leg of ['dropoff', 'pickup'] as Leg[]) {
@@ -99,12 +120,12 @@ export async function scheduleReminders(data: GroupData, meId: string | null, mi
 }
 
 /** Keeps this phone's reminders in step with the rides. */
-export function useRideReminders(data: GroupData | null, meId: string | null, minutes: number | null) {
+export function useRideReminders(data: GroupData | null, meId: string | null, meKidId: string | null, minutes: number | null) {
   useEffect(() => {
     if (!data || minutes === null) return;
     const t = setTimeout(() => {
-      scheduleReminders(data, meId, minutes).catch((e) => console.warn('reminders failed', e));
+      scheduleReminders(data, meId, minutes, meKidId).catch((e) => console.warn('reminders failed', e));
     }, 800);
     return () => clearTimeout(t);
-  }, [data, meId, minutes]);
+  }, [data, meId, meKidId, minutes]);
 }

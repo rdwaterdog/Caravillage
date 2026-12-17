@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, uid } from './dates';
 import { makeDemoData } from './demoData';
-import { alertText, recipientsFor } from './logic';
+import { alertText, kidAlertText, recipientsFor } from './logic';
 import { supabase } from './supabase';
 import type {
   Adult,
@@ -19,8 +19,14 @@ import type {
 
 export interface LoadResult {
   data: GroupData | null;
+  /** The signed-in parent, or null. */
   meId: string | null;
+  /** The signed-in kid (view only), or null. */
+  meKidId?: string | null;
 }
+
+/** Who owns an alert list or a push token: a parent or a kid. */
+export type Owner = { adultId: string } | { kidId: string };
 
 export interface Backend {
   mode: 'demo' | 'live';
@@ -45,15 +51,19 @@ export interface Backend {
   setFollow(adultId: string, targetType: 'kid' | 'adult', targetId: string, on: boolean): Promise<void>;
   addContact(c: Omit<ExtraContact, 'id'>): Promise<void>;
   removeContact(id: string): Promise<void>;
-  clearAlerts(adultId: string): Promise<void>;
+  clearAlerts(owner: Owner): Promise<void>;
+  /** Parent: a one-time code to set up one of their kids' phones. Demo: turns the kid's phone on. */
+  makeKidLoginCode(kidId: string): Promise<string>;
+  /** Parent: stop a kid's phone getting rides and alerts. */
+  unlinkKidPhone(kidId: string): Promise<void>;
   /** Records alerts for everyone who should hear about this, and sends push (live) . Returns alert for me if any. */
   notify(trigger: AlertTrigger, meId: string | null): Promise<{ title: string; body: string } | null>;
-  savePushToken?(adultId: string, token: string): Promise<void>;
+  savePushToken?(owner: Owner, token: string): Promise<void>;
 }
 
 // ---------------------------------------------------------------- demo (on-device only)
 
-const DEMO_KEY = 'caravillage.demo.v2';
+const DEMO_KEY = 'caravillage.demo.v3';
 
 export class DemoBackend implements Backend {
   mode = 'demo' as const;
@@ -79,7 +89,8 @@ export class DemoBackend implements Backend {
         await this.persist();
       }
     }
-    return { data: structuredCloneSafe(this.data), meId: this.meId };
+    const isKid = this.data.kids.some((k) => k.id === this.meId);
+    return { data: structuredCloneSafe(this.data), meId: isKid ? null : this.meId, meKidId: isKid ? this.meId : null };
   }
 
   async setMe(id: string) {
@@ -210,18 +221,37 @@ export class DemoBackend implements Backend {
     await this.persist();
   }
 
-  async clearAlerts(adultId: string) {
-    this.data.alerts = this.data.alerts.filter((a) => a.adult_id !== adultId);
+  async clearAlerts(owner: Owner) {
+    this.data.alerts = this.data.alerts.filter((a) =>
+      'adultId' in owner ? a.adult_id !== owner.adultId : a.kid_id !== owner.kidId,
+    );
+    await this.persist();
+  }
+
+  async makeKidLoginCode(kidId: string) {
+    const k = this.data.kids.find((x) => x.id === kidId);
+    if (k) k.user_id = `demo-${kidId}`;
+    await this.persist();
+    return 'DEMO' + kidId.toUpperCase().slice(-2);
+  }
+
+  async unlinkKidPhone(kidId: string) {
+    const k = this.data.kids.find((x) => x.id === kidId);
+    if (k) k.user_id = null;
+    this.data.alerts = this.data.alerts.filter((a) => a.kid_id !== kidId);
+    if (this.meId === kidId) this.meId = this.data.adults.find((a) => a.family_id === k?.family_id)?.id ?? 'a1';
     await this.persist();
   }
 
   async notify(trigger: AlertTrigger, meId: string | null) {
     const ride = this.data.rides.find((r) => r.id === trigger.rideId);
     if (!ride) return null;
-    const { adultIds } = recipientsFor(this.data, ride, trigger);
+    const { adultIds, kidIds } = recipientsFor(this.data, ride, trigger);
     const msg = alertText(this.data, ride, trigger);
     const at = new Date().toISOString();
     adultIds.forEach((adult_id) => this.data.alerts.push({ id: uid(), adult_id, ride_id: ride.id, at, ...msg }));
+    const kidMsg = kidAlertText(this.data, ride, trigger);
+    kidIds.forEach((kid_id) => this.data.alerts.push({ id: uid(), adult_id: null, kid_id, ride_id: ride.id, at, ...kidMsg }));
     await this.persist();
     return meId && adultIds.includes(meId) ? msg : null;
   }
@@ -249,9 +279,16 @@ export class LiveBackend implements Backend {
     const meRes = await this.sb.from('adults').select('*').eq('user_id', uidNow).maybeSingle();
     if (meRes.error) throw new Error(meRes.error.message);
     const me = meRes.data as Adult | null;
-    if (!me) return { data: null, meId: null };
+    let meKid: Kid | null = null;
+    if (!me) {
+      const kidRes = await this.sb.from('kids').select('*').eq('user_id', uidNow).maybeSingle();
+      if (kidRes.error) throw new Error(kidRes.error.message);
+      meKid = kidRes.data as Kid | null;
+      if (!meKid) return { data: null, meId: null };
+    }
 
-    const groupId = must(await this.sb.rpc('my_group_id')) as string;
+    // Kids can only read: the database only shows them their own rides and alerts.
+    const groupId = must(await this.sb.rpc(me ? 'my_group_id' : 'kid_group_id')) as string;
     const [group, families, adults, kids, rides, passengers, events, cars, follows, contacts, alerts] = await Promise.all([
       this.sb.from('groups').select('*').eq('id', groupId).single(),
       this.sb.from('families').select('*').order('name'),
@@ -282,7 +319,7 @@ export class LiveBackend implements Backend {
       contacts: must(contacts),
       alerts: must(alerts),
     };
-    return { data, meId: me.id };
+    return { data, meId: me?.id ?? null, meKidId: meKid?.id ?? null };
   }
 
   private async setPassengers(rideId: string, kidIds: string[]) {
@@ -391,8 +428,17 @@ export class LiveBackend implements Backend {
     must(await this.sb.from('extra_contacts').delete().eq('id', id));
   }
 
-  async clearAlerts(adultId: string) {
-    must(await this.sb.from('alerts').delete().eq('adult_id', adultId));
+  async clearAlerts(owner: Owner) {
+    if ('adultId' in owner) must(await this.sb.from('alerts').delete().eq('adult_id', owner.adultId));
+    else must(await this.sb.from('alerts').delete().eq('kid_id', owner.kidId));
+  }
+
+  async makeKidLoginCode(kidId: string) {
+    return must(await this.sb.rpc('make_kid_login_code', { kid: kidId })) as string;
+  }
+
+  async unlinkKidPhone(kidId: string) {
+    must(await this.sb.rpc('unlink_kid_phone', { kid: kidId }));
   }
 
   async notify(trigger: AlertTrigger) {
@@ -402,7 +448,8 @@ export class LiveBackend implements Backend {
     return null; // the push itself shows on this phone if I'm a recipient
   }
 
-  async savePushToken(adultId: string, token: string) {
-    must(await this.sb.from('push_tokens').upsert({ token, adult_id: adultId, updated_at: new Date().toISOString() }));
+  async savePushToken(owner: Owner, token: string) {
+    const who = 'adultId' in owner ? { adult_id: owner.adultId, kid_id: null } : { adult_id: null, kid_id: owner.kidId };
+    must(await this.sb.from('push_tokens').upsert({ token, ...who, updated_at: new Date().toISOString() }));
   }
 }

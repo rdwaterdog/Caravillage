@@ -3,11 +3,12 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Alert } from '@/lib/dialog';
+import { KidRideDetail } from '@/components/KidViews';
 import { Avatar, Button, Card, Chip, Empty, KindBadge, Screen, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { prettyDate, prettyTime } from '@/lib/dates';
 import { addToGoogleCalendarUrl, openUrl } from '@/lib/calendarSync';
-import { adultName, carOfDriver, carsFor, kidsOf, legDriver, legLabel, legPlace, legTime, seatCheck, type CarView } from '@/lib/logic';
+import { adultName, carOfDriver, eventLabel, carsFor, kidsOf, legDriver, legLabel, legPlace, legTime, seatCheck, type CarView } from '@/lib/logic';
 import { navigateTo } from '@/lib/maps';
 import { colors } from '@/lib/theme';
 import type { GroupData, Leg, Ride, RideEventKind } from '@/lib/types';
@@ -87,7 +88,7 @@ function CarRow({ data, ride, leg, car, many }: { data: GroupData; ride: Ride; l
           <T size={13} w="bold" color={full ? colors.danger : colors.muted}>
             {seatText}
             {full ? ': too many riders!' : ''}
-            {last ? `  ·  ${last.kind === 'on_the_way' ? 'On the way' : last.kind === 'picked_up' ? 'Picked up' : 'Dropped off'}` : ''}
+            {last ? `  ·  ${eventLabel[last.kind]}` : ''}
           </T>
         </View>
         <Button kind="ghost" label={open === 'driver' ? 'Close' : 'Change'} onPress={() => toggle('driver')} />
@@ -293,6 +294,15 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
               />
             )
           ) : null}
+          {!done.has('picked_up') ? (
+            <Button
+              kind={done.has('arrived') ? 'secondary' : 'primary'}
+              label={done.has('arrived') ? "I'm here ✓ (send again)" : "I'm here: tell them to come out"}
+              onPress={() => mark('arrived')}
+              busy={busy === 'arrived'}
+              icon={<Ionicons name="flag" size={18} color={done.has('arrived') ? colors.teal : '#fff'} />}
+            />
+          ) : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button
               style={{ flex: 1 }}
@@ -317,11 +327,7 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
       )}
       {events.map((e) => (
         <T key={e.id} size={13} color={colors.muted}>
-          {e.kind === 'on_the_way'
-            ? `On the way${e.eta_minutes ? ` (about ${e.eta_minutes} min)` : ''}`
-            : e.kind === 'picked_up'
-              ? 'Picked up'
-              : 'Dropped off'}{' '}
+          {e.kind === 'on_the_way' ? `On the way${e.eta_minutes ? ` (about ${e.eta_minutes} min)` : ''}` : eventLabel[e.kind]}{' '}
           at{' '}
           {new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
           {e.by_adult_id ? ` by ${adultName(data, e.by_adult_id)}` : ''}
@@ -333,7 +339,7 @@ function LegCard({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg })
 
 export default function RideDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, act } = useData();
+  const { data, act, isKid } = useData();
   const ride = data?.rides.find((r) => r.id === id);
 
   if (!data || !ride) {
@@ -343,6 +349,8 @@ export default function RideDetail() {
       </Screen>
     );
   }
+
+  if (isKid) return <KidRideDetail ride={ride} />;
 
   const kids = kidsOf(data, ride);
 

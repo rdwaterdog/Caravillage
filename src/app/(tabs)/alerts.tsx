@@ -6,9 +6,103 @@ import { Button, Card, Chip, Empty, Field, Screen, Segmented, T, Toggle } from '
 import { useData } from '@/lib/DataContext';
 import { timeAgo } from '@/lib/dates';
 import { askPermission } from '@/lib/notifications';
+import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
+import type { Alert as AlertItem } from '@/lib/types';
 
-export default function AlertsScreen() {
+export default function AlertsTab() {
+  const { isKid } = useData();
+  return isKid ? <KidAlerts /> : <AlertsScreen />;
+}
+
+function AlertList({ alerts }: { alerts: AlertItem[] }) {
+  return (
+    <>
+      {alerts.map((a) => (
+        <Pressable
+          key={a.id}
+          accessibilityRole="button"
+          onPress={() => a.ride_id && router.push({ pathname: '/ride/[id]', params: { id: a.ride_id } })}
+        >
+          <Card style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+              <T w="heavy" size={15} style={{ flex: 1 }}>
+                {a.title}
+              </T>
+              <T size={12} color={colors.muted}>
+                {timeAgo(a.at)}
+              </T>
+            </View>
+            <T size={14} color="#374151">
+              {a.body}
+            </T>
+          </Card>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+/** A kid's own phone: their alerts, a reminder setting, and nothing to change. */
+function KidAlerts() {
+  const { data, meKid, backend, refresh, reminderMinutes, setReminderMinutes } = useData();
+  if (!data || !meKid) return null;
+  const mine = data.alerts.filter((a) => a.kid_id === meKid.id).sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <Screen>
+      <T w="heavy" size={26}>
+        Alerts
+      </T>
+      {mine.length === 0 ? (
+        <Empty title="No alerts yet" body="You'll hear when your driver is on the way, when your ride is here, and when a ride changes." />
+      ) : (
+        <AlertList alerts={mine} />
+      )}
+      {mine.length ? (
+        <Button
+          kind="ghost"
+          label="Clear all"
+          onPress={async () => {
+            await backend.clearAlerts({ kidId: meKid.id });
+            await refresh();
+          }}
+        />
+      ) : null}
+      <Card>
+        <T w="heavy" size={16}>
+          Remind me before my rides
+        </T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {[0, 10, 15, 30].map((m) => (
+            <Chip key={m} label={m === 0 ? 'Off' : `${m} min before`} on={reminderMinutes === m} onPress={() => setReminderMinutes(m)} />
+          ))}
+        </View>
+        <Button
+          kind="secondary"
+          label="Turn on phone notifications"
+          onPress={async () => {
+            const ok = await askPermission();
+            Alert.alert(ok ? 'Notifications are on' : 'Notifications are off', ok ? undefined : 'You can turn them on in your phone Settings.');
+          }}
+        />
+      </Card>
+      {backend.mode === 'live' ? (
+        <Button
+          kind="ghost"
+          label="Sign out"
+          onPress={() =>
+            Alert.alert('Sign out?', 'You’ll need a new code from a parent to sign back in.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign out', style: 'destructive', onPress: () => supabase?.auth.signOut() },
+            ])
+          }
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+function AlertsScreen() {
   const { data, me, myFamilyId, act, reminderMinutes, setReminderMinutes } = useData();
   const [tab, setTab] = useState<'feed' | 'settings'>('feed');
   const [cName, setCName] = useState('');
@@ -51,29 +145,9 @@ export default function AlertsScreen() {
           {mine.length === 0 ? (
             <Empty title="No alerts yet" body="You'll see pick ups, drop offs, and ride changes for your kids here." />
           ) : (
-            mine.map((a) => (
-              <Pressable
-                key={a.id}
-                accessibilityRole="button"
-                onPress={() => a.ride_id && router.push({ pathname: '/ride/[id]', params: { id: a.ride_id } })}
-              >
-                <Card style={{ gap: 4 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                    <T w="heavy" size={15} style={{ flex: 1 }}>
-                      {a.title}
-                    </T>
-                    <T size={12} color={colors.muted}>
-                      {timeAgo(a.at)}
-                    </T>
-                  </View>
-                  <T size={14} color="#374151">
-                    {a.body}
-                  </T>
-                </Card>
-              </Pressable>
-            ))
+            <AlertList alerts={mine} />
           )}
-          {mine.length ? <Button kind="ghost" label="Clear all" onPress={() => act((b) => b.clearAlerts(me.id))} /> : null}
+          {mine.length ? <Button kind="ghost" label="Clear all" onPress={() => act((b) => b.clearAlerts({ adultId: me.id }))} /> : null}
         </>
       ) : (
         <>

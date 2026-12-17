@@ -3,7 +3,7 @@ import { DemoBackend, LiveBackend, type Backend } from './backend';
 import { getPushToken, showLocal } from './notifications';
 import { useReminderSetting, useRideReminders } from './reminders';
 import { isLive, supabase } from './supabase';
-import type { Adult, AlertTrigger, GroupData } from './types';
+import type { Adult, AlertTrigger, GroupData, Kid } from './types';
 
 interface Ctx {
   backend: Backend;
@@ -12,6 +12,9 @@ interface Ctx {
   signedIn: boolean;
   data: GroupData | null;
   me: Adult | null;
+  /** Set when a kid is signed in on this phone: view only, no adding or editing. */
+  meKid: Kid | null;
+  isKid: boolean;
   myFamilyId: string | null;
   refresh(): Promise<void>;
   /** Run a change, alert the right people, then reload. */
@@ -30,18 +33,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [backend] = useState<Backend>(() => (isLive ? new LiveBackend() : new DemoBackend()));
   const [data, setData] = useState<GroupData | null>(null);
   const [meId, setMeId] = useState<string | null>(null);
+  const [meKidId, setMeKidId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(!isLive);
   const pushSaved = useRef(false);
   const [reminderMinutes, setReminderMinutes] = useReminderSetting();
-  useRideReminders(data, meId, reminderMinutes);
+  useRideReminders(data, meId, meKidId, reminderMinutes);
 
   const refresh = useCallback(async () => {
     try {
       const r = await backend.load();
       setData(r.data);
       setMeId(r.meId);
+      setMeKidId(r.meKidId ?? null);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -65,15 +70,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // Live mode: register this phone for push once we know who I am.
   useEffect(() => {
-    if (backend.mode !== 'live' || !meId || pushSaved.current || !backend.savePushToken) return;
+    if (backend.mode !== 'live' || (!meId && !meKidId) || pushSaved.current || !backend.savePushToken) return;
     pushSaved.current = true;
+    const owner = meId ? { adultId: meId } : { kidId: meKidId! };
     getPushToken().then((t) => {
-      if (t) backend.savePushToken!(meId, t).catch(() => {});
+      if (t) backend.savePushToken!(owner, t).catch(() => {});
     });
-  }, [backend, meId]);
+  }, [backend, meId, meKidId]);
 
   const act = useCallback<Ctx['act']>(
     async (fn, trigger) => {
+      if (meKidId) throw new Error('Kids can see rides but can’t change them. Ask a parent.');
       const result = await fn(backend);
       const t = typeof trigger === 'function' ? trigger(result) : trigger;
       const list = t ? (Array.isArray(t) ? t : [t]) : [];
@@ -85,11 +92,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await refresh();
       return result;
     },
-    [backend, meId, refresh],
+    [backend, meId, meKidId, refresh],
   );
 
   const value = useMemo<Ctx>(() => {
     const me = data?.adults.find((a) => a.id === meId) ?? null;
+    const meKid = data?.kids.find((k) => k.id === meKidId) ?? null;
     const base: Ctx = {
       backend,
       loading,
@@ -97,7 +105,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       signedIn,
       data,
       me,
-      myFamilyId: me?.family_id ?? null,
+      meKid,
+      isKid: !!meKid,
+      myFamilyId: me?.family_id ?? meKid?.family_id ?? null,
       refresh,
       act,
       reminderMinutes,
@@ -114,7 +124,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       };
     }
     return base;
-  }, [backend, loading, error, signedIn, data, meId, refresh, act, reminderMinutes, setReminderMinutes]);
+  }, [backend, loading, error, signedIn, data, meId, meKidId, refresh, act, reminderMinutes, setReminderMinutes]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

@@ -13,7 +13,7 @@ function LegBox({ data, ride, leg }: { data: GroupData; ride: Ride; leg: Leg }) 
   const ev = lastEvent(data, ride.id, leg);
   const extraCars = carsFor(data, ride, leg).length - 1;
   const { short } = seatCheck(data, ride, leg);
-  const status = ev ? { on_the_way: 'Driver on the way', picked_up: 'Riding now', dropped_off: 'Done' }[ev.kind] : null;
+  const status = ev ? { on_the_way: 'Driver on the way', arrived: 'Driver is here', picked_up: 'Riding now', dropped_off: 'Done' }[ev.kind] : null;
   return (
     <View style={{ flex: 1, backgroundColor: isDrop ? colors.tealTint : colors.orangeTint, borderRadius: 12, padding: 10, gap: 2 }}>
       <T w="heavy" size={11} color={isDrop ? colors.teal : colors.orange} style={{ letterSpacing: 0.5, textTransform: 'uppercase' }}>
