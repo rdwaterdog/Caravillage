@@ -39,6 +39,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="ride/[id]" options={{ title: 'Ride' }} />
           <Stack.Screen name="ride/new" options={{ title: 'New ride', presentation: 'modal' }} />
+          <Stack.Screen name="report" options={{ title: 'Fair share' }} />
+          <Stack.Screen name="calendar-sync" options={{ title: 'Calendar sync' }} />
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
         </Stack>
       </DataProvider>

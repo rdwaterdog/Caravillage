@@ -12,8 +12,15 @@ type Leg = 'dropoff' | 'pickup';
 type Trigger =
   | { type: 'ride_created'; rideId: string }
   | { type: 'ride_updated'; rideId: string }
-  | { type: 'driver_assigned'; rideId: string; leg: Leg }
-  | { type: 'status'; rideId: string; leg: Leg; kind: 'on_the_way' | 'picked_up' | 'dropped_off'; etaMinutes?: number | null };
+  | { type: 'driver_assigned'; rideId: string; leg: Leg; adultId?: string | null }
+  | {
+      type: 'status';
+      rideId: string;
+      leg: Leg;
+      kind: 'on_the_way' | 'picked_up' | 'dropped_off';
+      etaMinutes?: number | null;
+      byAdultId?: string | null;
+    };
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -52,17 +59,38 @@ Deno.serve(async (req) => {
 
     const { data: families } = await db.from('families').select('id').eq('group_id', groupId);
     const famIds = (families ?? []).map((f) => f.id);
-    const [{ data: adults }, { data: kids }, { data: pass }, { data: follows }, { data: contacts }] = await Promise.all([
+    const [{ data: adults }, { data: kids }, { data: pass }, { data: follows }, { data: contacts }, { data: cars }] = await Promise.all([
       db.from('adults').select('id,name,family_id').in('family_id', famIds),
       db.from('kids').select('id,name,family_id').in('family_id', famIds),
       db.from('ride_passengers').select('kid_id').eq('ride_id', ride.id),
       db.from('follows').select('*'),
       db.from('extra_contacts').select('*').in('family_id', famIds),
+      db.from('ride_cars').select('leg,driver_id,kid_ids').eq('ride_id', ride.id),
     ]);
 
-    const rideKids = (kids ?? []).filter((k) => (pass ?? []).some((p) => p.kid_id === k.id));
+    const allKids = (kids ?? []).filter((k) => (pass ?? []).some((p) => p.kid_id === k.id));
+    const allDrivers = [ride.dropoff_driver_id, ride.pickup_driver_id, ...(cars ?? []).map((c) => c.driver_id)].filter(
+      Boolean,
+    ) as string[];
+    let rideKids = allKids;
+    let drivers = [...new Set(allDrivers)];
+    // A status from one driver, on a leg with several cars, is only about the kids in that car.
+    if (trigger.type === 'status' && trigger.byAdultId) {
+      const legCars = (cars ?? []).filter((c) => c.leg === trigger.leg);
+      if (legCars.length) {
+        const mainDriver = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+        const placed = new Set(legCars.flatMap((c) => c.kid_ids as string[]));
+        const mine = legCars.find((c) => c.driver_id === trigger.byAdultId);
+        if (mine) {
+          rideKids = allKids.filter((k) => (mine.kid_ids as string[]).includes(k.id));
+          drivers = [trigger.byAdultId];
+        } else if (mainDriver === trigger.byAdultId) {
+          rideKids = allKids.filter((k) => !placed.has(k.id));
+          drivers = [trigger.byAdultId];
+        }
+      }
+    }
     const kidFams = new Set(rideKids.map((k) => k.family_id));
-    const drivers = [ride.dropoff_driver_id, ride.pickup_driver_id].filter(Boolean) as string[];
     const groupAdultIds = new Set((adults ?? []).map((a) => a.id));
     const recipients = new Set<string>();
     (adults ?? []).filter((a) => kidFams.has(a.family_id)).forEach((a) => recipients.add(a.id));
@@ -88,16 +116,17 @@ Deno.serve(async (req) => {
         body = `${when}. Check the times and drivers.`;
         break;
       case 'driver_assigned': {
-        const d = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+        const main = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+        const d = trigger.adultId ?? main;
         const t = trigger.leg === 'dropoff' ? ride.dropoff_time : ride.pickup_time;
-        title = `${name(d)} is driving`;
+        title = `${name(d)} is driving${trigger.adultId && trigger.adultId !== main ? ' a second car' : ''}`;
         body = `${trigger.leg === 'dropoff' ? 'Drop off' : 'Pick up'} for ${ride.title}, ${when} ${prettyTime(t)}.`;
         break;
       }
       case 'status': {
         const where = trigger.leg === 'dropoff' ? ride.dropoff_location : ride.pickup_location;
         if (trigger.kind === 'on_the_way') {
-          const d = trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id;
+          const d = trigger.byAdultId ?? (trigger.leg === 'dropoff' ? ride.dropoff_driver_id : ride.pickup_driver_id);
           const eta = trigger.etaMinutes ? `in about ${trigger.etaMinutes} min` : 'soon';
           const spot = trigger.leg === 'pickup' && where ? ` at ${where}` : '';
           title = `Be ready: ${kidNames}`;
