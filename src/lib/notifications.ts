@@ -13,14 +13,35 @@ Notifications.setNotificationHandler({
   }),
 });
 
+let channelTried = false;
+let channelOk = false;
+
+/**
+ * Makes the Android "Ride alerts" channel. Expo Go on Android can refuse this
+ * (a NullPointerException inside Expo Go since SDK 53), so a failure is not fatal:
+ * alerts then go to the app's default channel. Returns the channel id to use, or
+ * undefined for the default.
+ */
+export async function ensureRideChannel(): Promise<string | undefined> {
+  if (Platform.OS !== 'android') return undefined;
+  if (!channelTried) {
+    channelTried = true;
+    try {
+      await Notifications.setNotificationChannelAsync('rides', {
+        name: 'Ride alerts',
+        importance: AndroidImportance.HIGH,
+      });
+      channelOk = true;
+    } catch (e) {
+      console.log('Ride alerts channel not available here, using the default channel.', String(e));
+    }
+  }
+  return channelOk ? 'rides' : undefined;
+}
+
 export async function askPermission(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('rides', {
-      name: 'Ride alerts',
-      importance: AndroidImportance.HIGH,
-    });
-  }
+  if (Platform.OS === 'android') await ensureRideChannel();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   const asked = await Notifications.requestPermissionsAsync();
@@ -44,6 +65,8 @@ export async function showLocal(title: string, body: string) {
 export async function getPushToken(): Promise<string | null> {
   try {
     if (!Device.isDevice) return null;
+    // Expo Go on Android can't get push tokens (needs a development build).
+    if (Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient') return null;
     if (!(await askPermission())) return null;
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     if (!projectId) return null;

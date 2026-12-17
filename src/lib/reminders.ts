@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { addDays, prettyTime, timeToDate, fromISODate, today } from './dates';
 import { adultName, carOfDriver, carsFor, driverForKid, kidsOf } from './logic';
-import { askPermission } from './notifications';
+import { askPermission, ensureRideChannel } from './notifications';
 import type { GroupData, Leg } from './types';
 
 const KEY = 'caravillage.reminderMinutes';
@@ -110,11 +110,12 @@ export async function scheduleReminders(data: GroupData, meId: string | null, mi
     }
   }
   if (!jobs.length || !(await askPermission())) return;
+  const channelId = await ensureRideChannel();
   for (const j of jobs.slice(0, 50)) {
     await Notifications.scheduleNotificationAsync({
       identifier: j.id,
       content: { title: j.title, body: j.body },
-      trigger: { type: SchedulableTriggerInputTypes.DATE, date: j.at, channelId: 'rides' },
+      trigger: { type: SchedulableTriggerInputTypes.DATE, date: j.at, ...(channelId ? { channelId } : {}) },
     });
   }
 }
