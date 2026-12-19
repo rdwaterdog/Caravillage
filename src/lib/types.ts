@@ -6,7 +6,11 @@ export interface Group {
   id: string;
   name: string;
   invite_code: string;
+  /** 'tester' = test period, everything free. Missing on old demo data = tester. */
+  plan?: Plan;
 }
+
+export type Plan = 'tester' | 'free' | 'pro';
 
 export interface Family {
   id: string;

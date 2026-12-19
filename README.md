@@ -157,3 +157,16 @@ The in-app switch for this is turned on in v1.1.
   The app picks Live when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are set.
 - `src/lib/logic.ts` holds who-gets-alerted rules; `supabase/functions/notify` mirrors them on the server.
 - Row level security keeps each group's data private to its members (checked against a local Postgres).
+
+## Test period, plans and deleting accounts
+
+- Every group made now is a **test family** group (`groups.plan = 'tester'`): everything is free,
+  and the Families tab says so. The app can't change a group's plan; only you can, in the Supabase
+  Table Editor.
+- Paid features stay switched off until the paid launch. The switch is the EAS environment
+  variable `EXPO_PUBLIC_PAYWALL=on`; leave it unset for test builds. Test groups keep everything
+  free even after it's on.
+- **Delete my account** (Families tab for parents, Alerts tab for kids' phones) is required by Apple
+  and Google. It needs migration `20261219000000_plans_delete_account.sql`. A parent's sign-in is
+  deleted; if they were the last parent in their family, the family and its kids go too, and if that
+  was the last family, the whole group goes.

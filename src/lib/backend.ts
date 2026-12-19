@@ -59,6 +59,8 @@ export interface Backend {
   /** Records alerts for everyone who should hear about this, and sends push (live) . Returns alert for me if any. */
   notify(trigger: AlertTrigger, meId: string | null): Promise<{ title: string; body: string } | null>;
   savePushToken?(owner: Owner, token: string): Promise<void>;
+  /** Deletes the signed-in person's account and data (required by Apple and Google). Demo: resets the demo. */
+  deleteAccount(): Promise<void>;
 }
 
 // ---------------------------------------------------------------- demo (on-device only)
@@ -254,6 +256,10 @@ export class DemoBackend implements Backend {
     kidIds.forEach((kid_id) => this.data.alerts.push({ id: uid(), adult_id: null, kid_id, ride_id: ride.id, at, ...kidMsg }));
     await this.persist();
     return meId && adultIds.includes(meId) ? msg : null;
+  }
+
+  async deleteAccount() {
+    await this.reset();
   }
 }
 
@@ -451,5 +457,11 @@ export class LiveBackend implements Backend {
   async savePushToken(owner: Owner, token: string) {
     const who = 'adultId' in owner ? { adult_id: owner.adultId, kid_id: null } : { adult_id: null, kid_id: owner.kidId };
     must(await this.sb.from('push_tokens').upsert({ token, ...who, updated_at: new Date().toISOString() }));
+  }
+
+  async deleteAccount() {
+    must(await this.sb.rpc('delete_my_account'));
+    // The sign-in no longer exists on the server; clear it from this phone too.
+    await this.sb.auth.signOut({ scope: 'local' });
   }
 }
