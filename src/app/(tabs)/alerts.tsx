@@ -1,3 +1,4 @@
+import { DeleteAccountButton } from '@/components/DeleteAccount';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Alert } from '@/lib/dialog';
@@ -98,6 +99,7 @@ function KidAlerts() {
           }
         />
       ) : null}
+      {backend.mode === 'live' ? <DeleteAccountButton /> : null}
     </Screen>
   );
 }

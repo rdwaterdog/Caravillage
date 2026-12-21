@@ -130,7 +130,7 @@ export function makeDemoData(): { data: GroupData; meId: string } {
   const cars: RideCar[] = [{ id: 'car-1', ride_id: 'bb-1', leg: 'pickup', driver_id: 'a3', seats: 3, kid_ids: ['k3', 'k4'] }];
 
   const data: GroupData = {
-    group: { id: g, name: 'Lincoln Carpool Crew', invite_code: 'DEMO42' },
+    group: { id: g, name: 'Lincoln Carpool Crew', invite_code: 'DEMO42', plan: 'tester' },
     families: [fam('f1', 'Walker', '#0F766E'), fam('f2', 'Garcia', '#2563EB'), fam('f3', 'Nguyen', '#C2410C')],
     adults: [
       adult('a1', 'f1', 'John Walker'),

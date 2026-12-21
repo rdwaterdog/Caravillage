@@ -3,7 +3,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { Alert } from '@/lib/dialog';
+import { DeleteAccountButton } from '@/components/DeleteAccount';
 import { Avatar, Button, Card, Chip, Field, Screen, T } from '@/components/ui';
+import { planLabel } from '@/lib/plan';
 import { useData } from '@/lib/DataContext';
 import { supabase } from '@/lib/supabase';
 import { colors, familyColors } from '@/lib/theme';
@@ -133,6 +135,18 @@ export default function FamiliesScreen() {
         <Button kind="secondary" label="Invite" onPress={invite} icon={<Ionicons name="share-outline" size={18} color={colors.teal} />} />
       </Card>
 
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Ionicons name="gift-outline" size={24} color={colors.teal} />
+        <View style={{ flex: 1 }}>
+          <T w="heavy" size={15}>
+            {planLabel(data.group).title}
+          </T>
+          <T size={13} color={colors.muted}>
+            {planLabel(data.group).body}
+          </T>
+        </View>
+      </Card>
+
       {data.families.map((f) => {
         const adults = data.adults.filter((a) => a.family_id === f.id);
         const kids = data.kids.filter((k) => k.family_id === f.id);
@@ -243,6 +257,7 @@ export default function FamiliesScreen() {
       ) : null}
 
       {backend.mode === 'live' ? <Button kind="secondary" label="Sign out" onPress={() => supabase?.auth.signOut()} /> : null}
+      {backend.mode === 'live' ? <DeleteAccountButton /> : null}
     </Screen>
   );
 }
