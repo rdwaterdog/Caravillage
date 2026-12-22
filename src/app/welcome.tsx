@@ -13,6 +13,9 @@ export default function Welcome() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  // Password sign-in is for accounts made in Supabase, like the one App Store and Play reviewers use.
+  const [usePassword, setUsePassword] = useState(false);
+  const [password, setPassword] = useState('');
   const [who, setWho] = useState<'parent' | 'kid'>('parent');
   const [kidCode, setKidCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,6 +51,12 @@ export default function Welcome() {
   const verify = () =>
     run(async () => {
       const { error } = await supabase!.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
+      if (error) throw error;
+    });
+
+  const passwordSignIn = () =>
+    run(async () => {
+      const { error } = await supabase!.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
       if (error) throw error;
     });
 
@@ -134,7 +143,13 @@ export default function Welcome() {
                   Sign in
                 </T>
                 <Field label="Email" placeholder="you@example.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-                {sent ? (
+                {usePassword ? (
+                  <>
+                    <Field label="Password" placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="password" />
+                    <Button label="Sign in" onPress={passwordSignIn} busy={busy} disabled={!email.includes('@') || !password} />
+                    <Button kind="ghost" label="Email me a code instead" onPress={() => setUsePassword(false)} />
+                  </>
+                ) : sent ? (
                   <>
                     <T size={14} color={colors.muted}>
                       We emailed you a code. Type it here.
@@ -144,7 +159,10 @@ export default function Welcome() {
                     <Button kind="ghost" label="Send a new code" onPress={sendCode} />
                   </>
                 ) : (
-                  <Button label="Email me a code" onPress={sendCode} busy={busy} disabled={!email.includes('@')} />
+                  <>
+                    <Button label="Email me a code" onPress={sendCode} busy={busy} disabled={!email.includes('@')} />
+                    <Button kind="ghost" label="Sign in with a password" onPress={() => setUsePassword(true)} />
+                  </>
                 )}
               </>
             )}
