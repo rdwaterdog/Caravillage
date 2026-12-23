@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { DemoBackend, LiveBackend, type Backend } from './backend';
 import { getPushToken, showLocal } from './notifications';
 import { useReminderSetting, useRideReminders } from './reminders';
 import { isLive, supabase } from './supabase';
 import type { Adult, AlertTrigger, GroupData, Kid } from './types';
+import { forgetVoice, setUpVoice } from './voice';
 
 interface Ctx {
   backend: Backend;
@@ -61,8 +63,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     refresh();
     if (!supabase) return;
     supabase.auth.getSession().then(({ data: s }) => setSignedIn(!!s.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       setSignedIn(!!session);
+      // Not awaited: Supabase calls made inside this callback must not block it.
+      if (event === 'SIGNED_OUT') setTimeout(() => forgetVoice().catch(() => {}), 0);
       refresh();
     });
     return () => sub.subscription.unsubscribe();
@@ -77,6 +81,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (t) backend.savePushToken!(owner, t).catch(() => {});
     });
   }, [backend, meId, meKidId]);
+
+  // iPhone: let Siri send "On my way" and "I'm here" for this driver.
+  useEffect(() => {
+    if (backend.mode === 'live' && meId) setUpVoice(meId).catch((e) => console.warn('voice setup failed', e));
+  }, [backend, meId]);
+
+  // Rides can change while the app is in the background (Siri, other parents), so reload on return.
+  useEffect(() => {
+    if (backend.mode !== 'live') return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') refresh();
+    });
+    return () => sub.remove();
+  }, [backend, refresh]);
 
   const act = useCallback<Ctx['act']>(
     async (fn, trigger) => {
