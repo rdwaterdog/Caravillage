@@ -142,6 +142,23 @@ This needs the kid accounts migration file and anonymous sign-ins (step 3 above)
 `npx supabase functions deploy notify` again so kids get push alerts.
 In demo mode, Mia already has a phone: in **Families**, tap **Mia** under "Demo: see the app as".
 
+### Hands-free ride updates (iPhone and CarPlay)
+
+A driver can say **"Hey Siri, Caravillage on my way"** or **"Hey Siri, Caravillage I'm here"** on the
+iPhone or through CarPlay. The app doesn't open and the phone can stay locked. Siri says which ride it
+sent the update for, and asks when it isn't clear. Apple requires the app's name in the phrase. For a
+shorter one, make a shortcut with the Caravillage action in Apple's Shortcuts app and name it what you
+want to say.
+
+This needs three things:
+
+1. Run `supabase/migrations/20261223000000_voice_keys.sql` in the Supabase SQL editor.
+2. Deploy the alerts function again: `npx supabase functions deploy notify --no-verify-jwt`
+   (Siri has a voice key instead of a sign-in; the function checks both itself).
+3. Make a new iPhone build. Then open the app once and sign in, so the phone gets its key.
+
+There is no Android version: Google stopped accepting new apps for voice commands (App Actions).
+
 ### Text messages (coming in v1.1)
 
 The `notify` function can already send texts to extra contacts (like grandparents) once a Twilio account

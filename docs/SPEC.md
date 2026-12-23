@@ -72,6 +72,14 @@ driving reports and calendar sync. Caravillage now has, free:
 - Every ride leg has **Add to my calendar** (Google Calendar link).
 - Demo mode on the web can download an .ics file.
 
+### Hands-free updates (iPhone, CarPlay)
+- Siri App Shortcuts for **On my way** and **I'm here** (`plugins/ios/RideVoice.swift`, compiled into the
+  app by `plugins/withRideVoice.js`). They call `notify` with a per-phone voice key (`voice_keys` table)
+  that can only send these two updates for its owner's rides.
+- The server picks the ride: legs the driver drives, from 1 hour ago to 2 hours ahead, not picked up yet.
+  "I'm here" goes to the ride they said "on my way" for. Otherwise the closest one wins if it's at least
+  30 minutes closer than the next; if not, Siri asks. A repeat within 2 minutes isn't sent again.
+
 ## Not in v1 (next)
 - v1.1: Text (SMS) alerts through Twilio for extra contacts and anyone who opts in. Needs a Twilio account (about $1/month per number + ~1¢ per text).
 - v1.2: Import events from calendar feeds (iCal links from Skyward, team sites, Google Calendar) and share/paste an event into "New ride".

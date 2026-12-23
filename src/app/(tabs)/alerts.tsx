@@ -9,6 +9,7 @@ import { timeAgo } from '@/lib/dates';
 import { askPermission } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
+import { voiceAvailable } from '@/lib/voice';
 import type { Alert as AlertItem } from '@/lib/types';
 
 export default function AlertsTab() {
@@ -187,6 +188,23 @@ function AlertsScreen() {
               ))}
             </View>
           </Card>
+
+          {voiceAvailable ? (
+            <Card>
+              <T w="heavy" size={16}>
+                Hands-free with Siri
+              </T>
+              <T size={14} color="#374151">
+                When you’re driving, say “Hey Siri, Caravillage on my way” or “Hey Siri, Caravillage I’m here”. It works
+                in the car with CarPlay too.
+              </T>
+              <T size={13} color={colors.muted}>
+                Siri picks the ride you’re driving now, asks if there’s more than one, and tells you which one it sent.
+                Want a shorter phrase? In Apple’s Shortcuts app, make a shortcut with the Caravillage action and name it
+                what you want to say.
+              </T>
+            </Card>
+          ) : null}
 
           <Card>
             <T w="heavy" size={16}>
